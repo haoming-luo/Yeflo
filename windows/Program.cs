@@ -9,79 +9,30 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
-using System.IO.Pipes;
-using System.Security.Principal;
-using System.Security.AccessControl;
-using System.Threading;
+using Microsoft.VisualBasic.ApplicationServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-static class Program {
+sealed class Program : WindowsFormsApplicationBase {
     internal static Task<CoreWebView2Environment> EnvironmentTask;
     [STAThread] static void Main(string[] args) {
         try{
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
-            var user=WindowsIdentity.GetCurrent().User;
-            string name="Yeflo."+user.Value+"."+Process.GetCurrentProcess().SessionId;
-            using(var single=new Mutex(false,name)){
-                bool owner;
-                try{owner=single.WaitOne(0);}catch(AbandonedMutexException){owner=true;}
-                if(!owner){
-                    using(var client=new NamedPipeClientStream(".",name,PipeDirection.InOut,PipeOptions.Asynchronous,TokenImpersonationLevel.Identification)){
-                        client.Connect(5000);
-                        var bytes=System.Text.Encoding.UTF8.GetBytes(string.Join("\0",args));
-                        client.Write(bytes,0,bytes.Length);
-                        client.WriteByte(0);client.WriteByte(0);
-                        var ack=client.ReadAsync(new byte[1],0,1);
-                        if(!ack.Wait(5000)||ack.Result!=1)throw new IOException("未能连接到已打开的 Yeflo 窗口。");
-                    }
-                    return;
-                }
-                try{
-                    Application.EnableVisualStyles();
-                    SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
-                    EnvironmentTask=CoreWebView2Environment.CreateAsync(null,Reader.Profile);
-                    var reader=new Reader(args);
-                    var acl=new PipeSecurity();
-                    acl.AddAccessRule(new PipeAccessRule(user,PipeAccessRights.FullControl,AccessControlType.Allow));
-                    using(var pipe=new NamedPipeServerStream(name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous,4096,4096,acl)){
-                        reader.Shown+=async (_,__)=>await Forward(pipe,reader);
-                        Application.Run(reader);
-                    }
-                }finally{single.ReleaseMutex();}
-            }
+            Application.EnableVisualStyles();
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+            EnvironmentTask=CoreWebView2Environment.CreateAsync(null,Reader.Profile);
+            new Program().Run(args);
         }catch(Exception ex){
             if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")File.WriteAllText("failure.log",ex.ToString());
             else MessageBox.Show(ex.Message,"Yeflo");
             Environment.ExitCode=1;
         }
     }
-    static async Task Forward(NamedPipeServerStream pipe,Reader reader){
-        var buffer=new byte[131072];
-        while(!reader.IsDisposed){
-            try{
-                await pipe.WaitForConnectionAsync();
-                int used=0;
-                while(used<buffer.Length){
-                    int n=await pipe.ReadAsync(buffer,used,buffer.Length-used);
-                    if(n==0)break;
-                    used+=n;
-                    if(used>=2&&buffer[used-1]==0&&buffer[used-2]==0){
-                        if(reader.IsDisposed)return;
-                        reader.Open(System.Text.Encoding.UTF8.GetString(buffer,0,used-2).Split('\0'));
-                        await pipe.WriteAsync(new byte[]{1},0,1);
-                        await pipe.ReadAsync(buffer,0,1);
-                        break;
-                    }
-                }
-            }catch(ObjectDisposedException){return;}
-            catch(IOException){if(reader.IsDisposed)return;}
-            finally{
-                try{if(pipe.IsConnected)pipe.Disconnect();}
-                catch(IOException){}
-                catch(ObjectDisposedException){}
-            }
-        }
+    Program() { IsSingleInstance=true; }
+    protected override void OnCreateMainForm() => MainForm=new Reader(CommandLineArgs);
+    protected override void OnStartupNextInstance(StartupNextInstanceEventArgs e) {
+        e.BringToForeground=true;
+        ((Reader)MainForm).Open(e.CommandLine);
     }
 }
 

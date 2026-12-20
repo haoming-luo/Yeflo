@@ -61,6 +61,31 @@ function readerWorker(url){
 assert page.count('new Worker(pdfWorkerURL)')==1
 page=page.replace('new Worker(pdfWorkerURL)','readerWorker(t)',1)
 page=page.replace('<body>','<body>'+warm,1)
+# Editing dependencies are not needed for the first readable page.
+for lib in ['pdf-lib.min.js','jszip.min.js']:
+    raw=(root/'vendor'/lib).read_text(encoding='utf8')
+    inline='<script>'+raw.replace('</script','<\\/script')+'\n</script>'
+    assert page.count(inline)==1
+    page=page.replace(inline,'',1)
+    (out/lib).write_text(raw,encoding='utf8')
+page=page.replace("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'",1)
+loader="""let PDF,editing
+function editorReady(){
+ if(!editing)editing=Promise.all(['pdf-lib.min.js','jszip.min.js'].map(name=>new Promise((resolve,reject)=>{
+  const tag=document.createElement('script')
+  tag.onload=resolve
+  tag.onerror=()=>reject(Error('编辑组件加载失败'))
+  tag.src='/'+name
+  document.head.appendChild(tag)
+ }))).then(()=>{PDF=PDFLib.PDFDocument}).catch(e=>{editing=null;throw e})
+ return editing
+}
+"""
+assert ',PDF=PDFLib.PDFDocument' in page
+page=page.replace(',PDF=PDFLib.PDFDocument',';\n'+loader,1)
+for entry in ['async function build(list,protectOriginal=false){','async function exportSource(doc){','else{let zip=new JSZip();']:
+    assert page.count(entry)==1
+    page=page.replace(entry,entry.replace('let zip=new JSZip();','')+'await editorReady();'+('let zip=new JSZip();' if 'JSZip' in entry else ''),1)
 page=page.replace("worker-src blob:","worker-src 'self' blob:",1)
 page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self' https://data.yeflo.invalid;", 1)
 page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)
