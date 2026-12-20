@@ -350,6 +350,8 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   }
   #if DEBUG
   if checking,let source=ProcessInfo.processInfo.environment["YEFLO_BENCH"]{
+   win.makeKeyAndOrderFront(nil)
+   NSApp.activate(ignoringOtherApps:true)
    view.callAsyncJavaScript("""
     window.benchStart=performance.now()
     window.bench={}
@@ -390,6 +392,9 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
    return
   }
   if checking && CommandLine.arguments.contains("--tabs-test"){
+   win.makeKeyAndOrderFront(nil)
+   win.makeFirstResponder(view)
+   NSApp.activate(ignoringOtherApps:true)
    Task { @MainActor in
     do{
      _=try await view.callAsyncJavaScript("""
@@ -417,9 +422,12 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
      """,arguments:[:],in:nil,contentWorld:.page)
      let event=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[.command,.shift],timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:self.win.windowNumber,context:nil,characters:"S",charactersIgnoringModifiers:"S",isARepeat:false,keyCode:1)!
      NSApp.sendEvent(event)
-     try await Task.sleep(nanoseconds:800000000)
+     for _ in 0..<50 {
+      try await Task.sleep(nanoseconds:100000000)
+      if try await view.evaluateJavaScript("savedPages.length===8 && $('busy').hidden") as? Bool == true{break}
+     }
      _=try await view.callAsyncJavaScript("""
-      if(!changed||savedPages.length!==8||!$('signMenu').hidden||$('exportBox').open)throw Error('save shortcut')
+      if(!changed||savedPages.length!==8||!$('signMenu').hidden||$('exportBox').open)throw Error('save shortcut '+JSON.stringify([changed,savedPages.length,$('busy').hidden,$('toast').textContent]))
       closeSource(0)
       if(docs.length!==1||!changed)throw Error('save state')
       await actions.saveAs()
@@ -764,6 +772,17 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   web.autoresizingMask=[.width,.height]
   win.contentView=web
   NSEvent.addLocalMonitorForEvents(matching:.keyDown){[weak self] event in
+   if let self,self.win.isKeyWindow,self.win.attachedSheet==nil,
+      event.charactersIgnoringModifiers?.lowercased()=="s" {
+    let flags=event.modifierFlags.intersection([.command,.shift,.option,.control])
+    if flags == [.command] || flags == [.command,.shift] {
+     if !event.isARepeat {
+      let key=flags.contains(.shift) ? "saveAs":"saveCurrent"
+      self.web.evaluateJavaScript("macAction('"+key+"')")
+     }
+     return nil
+    }
+   }
    if let self,self.win.isKeyWindow,self.win.attachedSheet==nil,
       event.modifierFlags.intersection([.command,.option,.shift,.control,.function]) == [.control,.function],
       let k=event.charactersIgnoringModifiers?.lowercased(),["f","r"].contains(k){

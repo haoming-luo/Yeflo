@@ -77,12 +77,13 @@ self.onmessage=async({data:{width,height,pixels}})=>{
   rows.push({x:x/width,y:y/height,w:w/width,h:h/height,text:''})
  }
  let row=rows.at(-1)
+ const gap=x-lastRight
  lastRight=x+w
  let bottom=Math.max(row.y+row.h,(y+h)/height)
  row.y=Math.min(row.y,y/height);row.h=bottom-row.y
  row.w=Math.max(row.w,(x+w)/width-row.x)
  const korean=/\p{Script=Hangul}$/u.test(row.text)&&/^\p{Script=Hangul}/u.test(word)
- if(row.text&&(!korean||x-lastRight>.11*h)&&/[\p{Script=Latin}\p{Script=Hangul}\d.,;:)]$/u.test(row.text)&&/^[\p{Script=Latin}\p{Script=Hangul}\d(°µμ]/u.test(word))row.text+=' '
+ if(row.text&&(!korean||gap>.2*h)&&/[\p{Script=Latin}\p{Script=Hangul}\d.,;:)]$/u.test(row.text)&&/^[\p{Script=Latin}\p{Script=Hangul}\d(°µμ]/u.test(word))row.text+=' '
  row.text+=word
  }
  self.postMessage({rows:rows.filter(r=>r.text&&r.w&&r.h)})
