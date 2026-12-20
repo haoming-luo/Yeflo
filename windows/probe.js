@@ -53,5 +53,7 @@
    await delay(100)
   }
   log('DONE')
+  await until(()=>docs.length===2&&docs.some(d=>d.name==='benchmark.pdf'),'second file')
+  log('FORWARDED')
  }catch(e){log('FAIL '+e.message+' '+e.stack)}
 })()

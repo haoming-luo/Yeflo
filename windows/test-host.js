@@ -14,7 +14,7 @@ async function run(){
  const exe=path.resolve('dist/win/Yeflo.exe')
  const start=Date.now()
  const child=spawn(exe,[file],{env:{...process.env,YEFLO_CI:'1'}})
- let edited,again=false
+ let edited,again=false,forwarded=false
  try{
   for(let i=0;i<600;i++){
    await new Promise(r=>setTimeout(r,200))
@@ -32,7 +32,11 @@ async function run(){
     edited=Buffer.concat([bytes,Buffer.from('\n% external change\n')])
     fs.writeFileSync(file,edited)
    }
-   if(stages.includes('DONE')){
+   if(stages.includes('DONE')&&!forwarded){
+    forwarded=true
+    spawn(exe,[path.resolve('dist/benchmark.pdf')],{stdio:'ignore'}).unref()
+   }
+   if(stages.includes('FORWARDED')){
     assert.deepEqual(fs.readFileSync(file),edited)
     return
    }
