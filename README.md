@@ -1,6 +1,6 @@
 <p align="center"><img src="logo.png" width="104" alt="Yeflo"></p>
-<h1 align="center">Yeflo · 页福楼</h1>
-<p align="center"><strong>A beautiful PDF app that gets out of your way.</strong><br>打开就能读，拖一拖就能整理。</p>
+<h1 align="center">Yeflo PDF Editor</h1>
+<p align="center"><strong>A beautiful PDF app that gets out of your way.</strong><br>页福楼 · 一款简洁的离线 PDF 编辑器。打开就能读，拖一拖就能整理。</p>
 <p align="center"><a href="https://github.com/haoming-luo/Yeflo/releases/latest"><strong>下载 Yeflo · Download</strong></a>　·　<a href="GUIDE.md">使用指南</a>　·　<a href="LICENSE">MIT</a></p>
 
 ---
@@ -29,7 +29,7 @@
 
 **保存当前文件。** Mac 按 ⌘S，Windows 和 Linux 按 Ctrl+S。想保留原件，多按一个 Shift 即可另存副本。涉及页面重排、交互表单或数字签名时，建议保留原件。网页版写回原件需要浏览器授权。[更多快捷键](GUIDE.md)
 
-本分支的 Windows 版使用系统 WebView2，离线 OCR 按需读取本地语言包。各版本通过后台线程解析 PDF，阅读时提取的正文可用于后续搜索。[测试说明](benchmark/README.md)
+Windows 版使用系统 WebView2，首次启动可能需要几秒。离线 OCR 按需读取本地语言包。各版本通过后台线程解析 PDF，阅读时提取的正文可用于后续搜索。[测试说明](benchmark/README.md)
 
 桌面版下载后解压即可使用。无需安装也可以选择单文件 HTML 版，用浏览器打开，断网也能用。
 
