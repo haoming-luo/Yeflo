@@ -5,7 +5,7 @@
  let models
  offlineOCR=async canvas=>{
   if(!models)models=Promise.all([...document.querySelectorAll('script[id^="ocr-"]')].map(async tag=>{
-   const response=await fetch('/'+tag.id)
+   const response=await fetch('https://data.yeflo.invalid/'+tag.id)
    if(!response.ok)throw Error('无法加载离线识别模型')
    tag.textContent=await response.text()
   })).catch(err=>{models=null;throw err})
@@ -27,7 +27,7 @@
  async function load(refs){
   const files=[]
   for(const ref of refs){
-   const response=await fetch('/file/'+ref.token,{cache:'no-store'})
+   const response=await fetch('https://data.yeflo.invalid/file/'+ref.token,{cache:'no-store'})
    if(!response.ok)throw Error('无法读取 PDF ('+response.status+')')
    files.push(Object.assign(new File([await response.blob()],ref.name,{type:'application/pdf'}),{ref}))
   }

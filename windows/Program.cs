@@ -14,9 +14,13 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 sealed class Program : WindowsFormsApplicationBase {
+    internal static Task<CoreWebView2Environment> EnvironmentTask;
     [STAThread] static void Main(string[] args) {
         try{
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+            Application.EnableVisualStyles();
+            System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+            EnvironmentTask=CoreWebView2Environment.CreateAsync(null,Reader.Profile);
             new Program().Run(args);
         }catch(Exception ex){
             if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")File.WriteAllText("failure.log",ex.ToString());
@@ -24,7 +28,7 @@ sealed class Program : WindowsFormsApplicationBase {
             Environment.ExitCode=1;
         }
     }
-    Program() { EnableVisualStyles=true; IsSingleInstance=true; }
+    Program() { IsSingleInstance=true; }
     protected override void OnCreateMainForm() => MainForm=new Reader(CommandLineArgs);
     protected override void OnStartupNextInstance(StartupNextInstanceEventArgs e) {
         e.BringToForeground=true;
@@ -40,7 +44,7 @@ sealed class Reader : Form {
     readonly Dictionary<string,string> paths=new Dictionary<string,string>();
     readonly List<string> pending=new List<string>();
     readonly List<string> recent=new List<string>();
-    readonly string profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Yeflo","WebView2");
+    public static readonly string Profile=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Yeflo","WebView2");
     readonly string history=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Yeflo","recent.json");
     CoreWebView2 Core=>view.CoreWebView2;
     bool ready,closing,full;
@@ -54,7 +58,7 @@ sealed class Reader : Form {
         Controls.Add(view);
         try { recent.AddRange(json.Deserialize<string[]>(File.ReadAllText(history)).Where(IsPdf).Take(10)); }catch{}
         Open(args);
-        Shown+=async (_,__)=>{try{await Start();}catch(Exception ex){Fail(ex.Message);}};
+        Load+=async (_,__)=>{try{await Start();}catch(Exception ex){Fail(ex.Message);}};
         FormClosing+=ClosingReader;
         FormClosed+=(_,__)=>Abort();
     }
@@ -85,7 +89,7 @@ sealed class Reader : Form {
     }
     async Task Start() {
         TraceStage("start");
-        var env=await CoreWebView2Environment.CreateAsync(null,profile);
+        var env=await Program.EnvironmentTask;
         TraceStage("environment");
         await view.EnsureCoreWebView2Async(env);
         TraceStage("initialized");
@@ -102,20 +106,23 @@ sealed class Reader : Form {
         url=Page+(pending.Count>0?"?open":"");
         Core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=url||ready;
         Core.NewWindowRequested+=(_,e)=>e.Handled=true;
-        Core.AddWebResourceRequestedFilter(Origin+"*",CoreWebView2WebResourceContext.All);
+        Core.SetVirtualHostNameToFolderMapping("yeflo.invalid",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web"),CoreWebView2HostResourceAccessKind.Deny);
+        const string Data="https://data.yeflo.invalid/";
+        const string Headers="Cache-Control: no-store\r\nAccess-Control-Allow-Origin: https://yeflo.invalid";
+        Core.AddWebResourceRequestedFilter(Data+"*",CoreWebView2WebResourceContext.All);
         Core.WebResourceRequested+=(_,e)=>{
-            if(e.Request.Uri==url||System.Text.RegularExpressions.Regex.IsMatch(e.Request.Uri,@"^https://yeflo\.invalid/ocr-[a-z_]+$")){
-                string name=e.Request.Uri==url?"Yeflo.html":new Uri(e.Request.Uri).Segments.Last();
+            if(System.Text.RegularExpressions.Regex.IsMatch(e.Request.Uri,@"^https://data\.yeflo\.invalid/ocr-[a-z_]+$")){
+                string name=new Uri(e.Request.Uri).Segments.Last();
                 var page=File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web",name));
-                e.Response=env.CreateWebResourceResponse(page,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                e.Response=env.CreateWebResourceResponse(page,200,"OK","Content-Type: text/plain; charset=utf-8\r\n"+Headers);
                 return;
             }
             TraceStage("resource "+e.ResourceContext);
             var token=new Uri(e.Request.Uri).AbsolutePath.Split('/').Last();
-            if(e.Request.Uri==Origin+"file/"+token&&e.Request.Method=="GET"&&paths.TryGetValue(token,out var file)){
+            if(e.Request.Uri==Data+"file/"+token&&e.Request.Method=="GET"&&paths.TryGetValue(token,out var file)){
                 try{
                     var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
-                    e.Response=env.CreateWebResourceResponse(f,200,"OK","Content-Type: application/pdf\r\nCache-Control: no-store");return;
+                    e.Response=env.CreateWebResourceResponse(f,200,"OK","Content-Type: application/pdf\r\n"+Headers);return;
                 }catch(IOException){}catch(UnauthorizedAccessException){}
             }
             e.Response=env.CreateWebResourceResponse(null,404,"Not found","");

@@ -17,7 +17,7 @@ def defer(match):
     return '<script type="text/plain" id="'+match[1]+'"></script>'
 page,count=re.subn(r'<script(?: type="text/plain")? id="(ocr-[a-z_]+)"(?: type="text/plain")?>(.*?)</script>',defer,page,flags=re.S)
 assert count==9
-page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
+page = page.replace("default-src 'none';", "default-src 'none'; connect-src https://data.yeflo.invalid;", 1)
 page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)
 end = page.index('</script>',page.index('const pdfjs='))
 probe = ''
