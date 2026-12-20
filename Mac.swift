@@ -232,7 +232,7 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   blocked=info["blocked"] as? Bool ?? false
   modes.isEnabled = !blocked
   isGrid=info["grid"] as? Bool ?? false;undoable=info["undo"] as? Bool ?? false;redoable=info["redo"] as? Bool ?? false
-  win.title=name.isEmpty ? "Yeflo":name
+  win.title=name.isEmpty ? "Yeflo PDF 编辑器":name
 
   fileLabel.hideTip();fileLabel.stringValue=name
   pagesLabel.stringValue=info["sub"] as? String ?? ""
@@ -736,12 +736,12 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   let menu=NSMenu()
   NSApp.mainMenu=menu
   for (name,items) in [
-   ("Yeflo",[("关于 Yeflo","orderFrontStandardAboutPanel:",""),("检查更新…","checkUpdate",""),("隐藏 Yeflo","hide:","h"),("退出 Yeflo","terminate:","q")]),
+   ("Yeflo",[("关于 Yeflo PDF 编辑器","aboutYeflo",""),("检查更新…","checkUpdate",""),("隐藏 Yeflo","hide:","h"),("退出 Yeflo","terminate:","q")]),
    ("文件",[("打开或追加 PDF…","open","o"),("合并文件…","join",""),("保存","saveCurrent","s"),("另存为…","saveAs","s"),("导出…","split",""),("打印…","print","p"),("关闭全部 PDF","home",""),("关闭当前标签","closeTab","w")]),
    ("编辑",[("撤销","undo","z"),("重做","redo","z"),("剪切","cut:","x"),("复制","copy:","c"),("粘贴","paste:","v"),("全选","all","a"),("查找","find","f"),("查找下一个","findNext","g"),("查找上一个","findPrev","g")]),
    ("显示",[("阅读","read","1"),("整理页面","grid","2"),("显示或隐藏缩略图","side","3"),("放大","in","="),("缩小","out","-"),("适合页面","fit","0"),("专注阅读","focus",""),("进入全屏幕","toggleFullScreen:","f")]),
    ("标记",[("文字","text","t"),("图片","image","i"),("签名","sign",""),("画笔","pen","p"),("高亮","highlight","h")]),
-   ("窗口",[("最小化","performMiniaturize:","m"),("铺满","fillWindow",""),("恢复之前的大小","restoreWindow","")]),("帮助",[("Yeflo 使用帮助","help","")])] {
+   ("窗口",[("最小化","performMiniaturize:","m"),("铺满","fillWindow",""),("恢复之前的大小","restoreWindow","")]),("帮助",[("Yeflo PDF 编辑器使用帮助","help","")])] {
    let sub=NSMenu(title:name)
    menu.addItem(withTitle:name,action:nil,keyEquivalent:"").submenu=sub
    for (title,key,shortcut) in items {
@@ -758,7 +758,7 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   for channel in ["closeWindow","recent","disk","state","open","toolbar","recognize","tableCopy","thumbnail","checkUpdate"]{config.userContentController.addScriptMessageHandler(self,contentWorld:.page,name:channel)}
   let area=NSScreen.main!.visibleFrame
   win=NSWindow(contentRect:NSMakeRect(0,0,min(1240,area.width-50),min(850,area.height-58)),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
-  win.title="Yeflo";win.titlebarSeparatorStyle = .none
+  win.title="Yeflo PDF 编辑器";win.titlebarSeparatorStyle = .none
   win.titleVisibility = .hidden
   win.toolbarStyle = .unified
   tools.delegate=self;tools.displayMode = .iconOnly
@@ -850,17 +850,17 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
    }
    let current=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0"
    let alert=NSAlert()
-   let releases=URL(string:"https://github.com/haoming-luo/Yeflo/releases/latest")!
+   let releases=URL(string:"https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest")!
    var offer=false
    do{
-    var request=URLRequest(url:URL(string:"https://api.github.com/repos/haoming-luo/Yeflo/releases/latest")!,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
+    var request=URLRequest(url:URL(string:"https://api.github.com/repos/haoming-luo/Yeflo-PDF-Editor/releases/latest")!,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
     request.setValue("Yeflo/"+current,forHTTPHeaderField:"User-Agent")
     let (data,response)=try await URLSession.shared.data(for:request)
     guard (response as? HTTPURLResponse)?.statusCode==200,
           let release=try JSONSerialization.jsonObject(with:data) as? [String:Any],
           let tag=release["tag_name"] as? String,tag.range(of:"^v[0-9]+[.][0-9]+[.][0-9]+$",options:.regularExpression) != nil else{throw URLError(.badServerResponse)}
     offer=String(tag.dropFirst()).compare(current,options:.numeric) == .orderedDescending
-    alert.messageText=offer ? "有新版本 Yeflo "+tag : "没有可用更新"
+    alert.messageText=offer ?  "有新版本 Yeflo PDF 编辑器 "+tag : "没有可用更新"
     alert.informativeText="当前版本 "+current+" · 最新发布 "+tag
    }catch{
     offer=true;alert.messageText="暂时无法检查更新"
@@ -873,6 +873,10 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
  }
  @objc func command(_ sender:NSMenuItem){
   guard let k=sender.representedObject as? String else{return}
+  if k=="aboutYeflo" {
+   NSApp.orderFrontStandardAboutPanel(options:[.applicationName:"Yeflo PDF 编辑器"])
+   return
+  }
   if k=="checkUpdate"{checkUpdate();return}
   if k=="toggleFullScreen:"{win.toggleFullScreen(sender);return}
   if k=="fillWindow" || k=="restoreWindow"{resizeWindow(fill:k=="fillWindow");return}

@@ -109,7 +109,7 @@ actions.home=()=>{
  function reset(){dismissSign();cancelPinch();drawTabs(true);placement=null;clearTimeout(timer);$("toast").hidden=true;session++;savedPages=[];trail=[];$('back').hidden=true;showOutline=false;clearSignature();for(let url of thumbs.values())URL.revokeObjectURL(url);thumbs.clear();markDirty(false);for(let d of docs)d.view.destroy();docs=[];pages=[];selected.clear();historyStack=[];future=[];at=0;zoom='auto';side=innerWidth>700;wideSide=true;grid=false;start='';tool='';active=null;document.body.classList.remove('focus');$('work').hidden=true;$('home').hidden=false;reader.replaceChildren();board.replaceChildren();rail.replaceChildren();$('query').value='';$('search').hidden=true;clearSearch();$('ink').getContext('2d').clearRect(0,0,1560,555);$('words').value='';$('name').value='';joinDraft=null}
  if(changed)msg(docs.length>1?'关闭全部 PDF？':'关闭当前文档？','未导出的改动将丢失。','关闭文档',reset);else reset()
 }
-actions.help=()=>msg('Yeflo · 页福楼','拖入 PDF，开始阅读。\n选中文字，随手标注。\n在「整理」中拖动排序，另存为新 PDF。')
+actions.help=()=>msg('Yeflo PDF 编辑器','拖入 PDF，开始阅读。\n选中文字，随手标注。\n在「整理」中拖动排序，另存为新 PDF。')
 actions.open=async()=>{
  if(native||window.yefloFile||!window.showOpenFilePicker)return $('files').click()
  try{

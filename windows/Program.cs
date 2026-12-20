@@ -52,7 +52,7 @@ sealed class Reader : Form {
     Rectangle bounds;
     string url;
     public Reader(IEnumerable<string> args) {
-        Text="Yeflo"; Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text="Yeflo PDF 编辑器"; Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         TraceStage("reader");
         MinimumSize=new Size(420,400); Size=new Size(1240,850); StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(view);
@@ -263,13 +263,13 @@ sealed class Reader : Form {
         try{
             using(var client=new HttpClient{Timeout=TimeSpan.FromSeconds(12)}){
                 client.DefaultRequestHeaders.UserAgent.ParseAdd("Yeflo/"+current);
-                string body=await client.GetStringAsync("https://api.github.com/repos/haoming-luo/Yeflo/releases/latest");
+                string body=await client.GetStringAsync("https://api.github.com/repos/haoming-luo/Yeflo-PDF-Editor/releases/latest");
                 var tag=(string)json.Deserialize<Dictionary<string,object>>(body)["tag_name"];
                 offer=new Version(tag.TrimStart('v')+".0")>current;
                 text=offer?"发现新版本 "+tag:"没有可用更新";
             }
         }catch{}
         if(MessageBox.Show(this,text+"\n当前版本 "+current.ToString(3),"Yeflo",offer?MessageBoxButtons.OKCancel:MessageBoxButtons.OK)==DialogResult.OK&&offer)
-            Process.Start("https://github.com/haoming-luo/Yeflo/releases/latest");
+            Process.Start("https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest");
     }
 }

@@ -1,7 +1,7 @@
 <p align="center"><img src="logo.png" width="104" alt="Yeflo"></p>
 <h1 align="center">Yeflo PDF Editor</h1>
-<p align="center"><strong>A beautiful PDF app that gets out of your way.</strong><br>页福楼 · 一款简洁的离线 PDF 编辑器。打开就能读，拖一拖就能整理。</p>
-<p align="center"><a href="https://github.com/haoming-luo/Yeflo/releases/latest"><strong>下载 Yeflo · Download</strong></a>　·　<a href="GUIDE.md">使用指南</a>　·　<a href="LICENSE">MIT</a></p>
+<p align="center"><strong>Beautifully simple. Effortless to use.</strong><br>页福楼 · 极简、漂亮，顺手到忘了工具的存在。</p>
+<p align="center"><a href="https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest"><strong>下载 Yeflo · Download</strong></a>　·　<a href="GUIDE.md">使用指南</a>　·　<a href="LICENSE">MIT</a></p>
 
 ---
 
@@ -21,7 +21,7 @@
 
 无需切换语言。支持简体中文、繁体中文、英语、法语、德语、西班牙语、日语和韩语。Mac 使用系统 Vision，语种取决于系统版本；其他版本内置轻量模型，按需加载。扫描件中的数字、公式和混排文字请对照原文核对。
 
-### [下载最新正式版](https://github.com/haoming-luo/Yeflo/releases/latest)
+### [下载最新正式版](https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest)
 
 **边读边写。** 桌面窗口最小可缩至 420 × 400，方便和笔记并排。窗口变窄时，侧栏自动收起，整理工具收进「更多」。
 
@@ -35,9 +35,9 @@ Windows 版使用系统 WebView2，首次启动可能需要几秒。离线 OCR �
 
 | 平台 | 文件 |
 | --- | --- |
-| macOS · Apple 芯片与 Intel | [Yeflo-macOS-universal.zip](https://github.com/haoming-luo/Yeflo/releases/latest/download/Yeflo-macOS-universal.zip) |
-| Windows · x64 | [Yeflo-Windows-x64.zip](https://github.com/haoming-luo/Yeflo/releases/latest/download/Yeflo-Windows-x64.zip) |
-| Linux · x64 | [Yeflo-Linux-x64.tar.gz](https://github.com/haoming-luo/Yeflo/releases/latest/download/Yeflo-Linux-x64.tar.gz) |
-| 浏览器 · 单文件 | [Yeflo.html](https://github.com/haoming-luo/Yeflo/releases/latest/download/Yeflo.html) |
+| macOS · Apple 芯片与 Intel | [Yeflo-macOS-universal.zip](https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest/download/Yeflo-macOS-universal.zip) |
+| Windows · x64 | [Yeflo-Windows-x64.zip](https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest/download/Yeflo-Windows-x64.zip) |
+| Linux · x64 | [Yeflo-Linux-x64.tar.gz](https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest/download/Yeflo-Linux-x64.tar.gz) |
+| 浏览器 · 单文件 | [Yeflo.html](https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest/download/Yeflo.html) |
 
 PDF 和识别结果都留在本机。桌面版可通过「检查更新」访问 GitHub 查看新版本。

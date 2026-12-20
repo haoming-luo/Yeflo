@@ -1,4 +1,4 @@
-# Yeflo 1.5.1 · 验收
+# Yeflo 1.5.2 · 验收
 
 使用仓库根目录运行 python3 build.py，安装 Playwright 和 Chrome 后依次执行：
 

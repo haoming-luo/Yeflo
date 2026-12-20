@@ -9,7 +9,7 @@ input[type=color]{width:45px;height:36px;padding:3px}input[type=checkbox]{width:
 input:focus,textarea:focus,select:focus{border-color:var(--red);box-shadow:0 0 0 3px #fb53441c}small,p{color:var(--muted);line-height:1.65}small{font-size:12px}
 nav,header,footer,.line,.bar,.sideTop,.right,.brand,#body,#gridFoot,#hud,#search{display:flex;align-items:center;gap:9px}.fill{flex:1}em{height:17px;border-right:1px solid var(--line);margin:0 5px}
 #home{height:100vh;background:radial-gradient(ellipse at 70% 38%,#fff2ec,transparent 54%),linear-gradient(130deg,#fbfaf9,#f5f3f2);display:flex;flex-direction:column}
-nav{padding:24px 34px}.brand{font-size:20px;font-weight:700;letter-spacing:-.75px}.brand svg,header button[data-do=home] svg{width:32px;height:32px}
+nav{padding:24px 34px}.brand{font-size:18px;font-weight:600;line-height:1.25;letter-spacing:normal;white-space:nowrap}.brand i{display:flex}.brand svg,header button[data-do=home] svg{width:32px;height:32px}
 nav button{color:var(--muted)}.landing{width:min(1090px,92%);margin:auto;display:grid;grid-template-columns:minmax(0,1fr) clamp(232px,24vw,290px);gap:24px}
 #home{overflow:auto}
 #recent{border-radius:22px;padding:21px 12px;background:color-mix(in srgb,var(--panel) 78%,transparent);box-shadow:0 2px 8px #27180d06,0 0 0 1px #27180d0a;display:flex;flex-direction:column;min-height:0}
@@ -356,6 +356,8 @@ header .right{margin-left:auto;flex:0}
  header .right,header{gap:2px}
  header [data-do=home]{display:none}
  nav{padding:12px;gap:2px}
+ @media(max-width:400px){.brand{font-size:16px}nav button{padding-inline:5px}}
+ .brand{gap:6px}
  .landing{flex:none;grid-template-columns:minmax(0,1fr)}
  .hero{height:185px}
  .intro{padding-left:5%}

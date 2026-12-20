@@ -28,7 +28,7 @@ $('checkUpdate').onclick=async e=>{
  try{
   if(native)await window.webkit.messageHandlers.checkUpdate.postMessage(true)
   else if(window.yefloUpdate)await window.yefloUpdate()
-  else window.open('https://github.com/haoming-luo/Yeflo/releases/latest','_blank','noopener,noreferrer')
+  else window.open('https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest','_blank','noopener,noreferrer')
  }catch{warn('暂时无法连接 GitHub，请稍后重试')}
  finally{window.updateBusy(false)}
 }

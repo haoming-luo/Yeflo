@@ -65,14 +65,14 @@ app.whenReady().then(()=>{
   const version=app.getVersion()
   let message='暂时无法检查更新',offer=true
   try{
-   const res=await fetch('https://api.github.com/repos/haoming-luo/Yeflo/releases/latest',{signal:AbortSignal.timeout(12000)})
+   const res=await fetch('https://api.github.com/repos/haoming-luo/Yeflo-PDF-Editor/releases/latest',{signal:AbortSignal.timeout(12000)})
    const tag=(await res.json()).tag_name
    if(!res.ok||!/^v\d+\.\d+\.\d+$/.test(tag))throw Error()
    offer=tag.slice(1).localeCompare(version,'en',{numeric:true})>0
-   message=offer?'有新版本 Yeflo '+tag:'没有可用更新'
+   message=offer?'有新版本 Yeflo PDF 编辑器 '+tag:'没有可用更新'
   }catch{}
   const result=await dialog.showMessageBox(win,{message,detail:'当前版本 '+version,buttons:offer?['前往 GitHub','取消']:['好'],cancelId:offer?1:0})
-  if(offer&&result.response===0)await require('electron').shell.openExternal('https://github.com/haoming-luo/Yeflo/releases/latest')
+  if(offer&&result.response===0)await require('electron').shell.openExternal('https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest')
  })
  try{files=JSON.parse(fs.readFileSync(history,'utf8')).filter(f=>typeof f==='string'&&/\.pdf$/i.test(f)).slice(0,10)}catch{}
  ipcMain.handle('recent',async(e,input)=>{
