@@ -18,7 +18,10 @@ foreach($width in 340,1224) {
     $stream=[Windows.Storage.Streams.InMemoryRandomAccessStream]::new()
     $options=[Windows.Data.Pdf.PdfPageRenderOptions]::new()
     $options.DestinationWidth=$width
-    $null=[System.WindowsRuntimeSystemExtensions]::AsTask($page.RenderToStreamAsync($stream,$options)).GetAwaiter().GetResult()
+    $task=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and !$_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1
+    $clock.Restart()
+    $op=$page.RenderToStreamAsync($stream,$options)
+    $null=$task.Invoke($null,@($op)).GetAwaiter().GetResult()
     if(!$stream.Size){ throw 'empty native image' }
     $clock.Stop()
     $stream.Dispose();$page.Dispose()

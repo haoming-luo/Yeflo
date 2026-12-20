@@ -92,6 +92,8 @@ sealed class Reader : Form {
         var s=Core.Settings;
         s.AreDefaultContextMenusEnabled=false;
         s.AreDevToolsEnabled=false;
+        if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")
+            Core.DocumentTitleChanged+=(_,__)=>TraceStage(Core.DocumentTitle);
         s.AreBrowserAcceleratorKeysEnabled=false;
         s.IsZoomControlEnabled=false;
         s.IsPinchZoomEnabled=false;
@@ -131,7 +133,10 @@ sealed class Reader : Form {
         };
         view.KeyUp+=(_,e)=>held=false;
         view.LostFocus+=(_,e)=>held=false;
-        Core.NavigationCompleted+=(_,e)=>TraceStage("navigation "+e.WebErrorStatus);
+        Core.NavigationCompleted+=async (_,e)=>{
+            if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")
+                TraceStage("navigation "+e.IsSuccess+" "+await Core.ExecuteScriptAsync("JSON.stringify([location.href,typeof addFiles,document.title])"));
+        };
         Core.Navigate(url);
     }
     void Toggle(){
@@ -161,6 +166,7 @@ sealed class Reader : Form {
             var m=json.Deserialize<Dictionary<string,object>>(e.WebMessageAsJson);
             id=(int)m["id"];
             string Get(string k)=>m.TryGetValue(k,out var v)?v as string:null;
+            TraceStage("message "+Get("kind"));
             object value=true;
             switch(Get("kind")){
                 case "ready":

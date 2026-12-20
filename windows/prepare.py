@@ -2,6 +2,7 @@
 from pathlib import Path
 from PIL import Image
 import json
+import sys
 
 root = Path(__file__).resolve().parent.parent
 win = root / 'windows'
@@ -10,6 +11,8 @@ page = (root / 'dist/Yeflo.html').read_text(encoding='utf8')
 bridge = (win / 'bridge.js').read_text(encoding='utf8')
 page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
 page = page.replace('<body>', '<body><script>'+bridge+'</script>', 1)
+if '--test' in sys.argv:
+    page=page.replace('</body>', '<script>'+(win/'probe.js').read_text(encoding='utf8')+'</script></body>')
 out = win / 'web'
 out.mkdir(exist_ok=True)
 (out / 'Yeflo.html').write_text(page, encoding='utf8', newline='')
