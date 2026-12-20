@@ -69,16 +69,16 @@ for lib in ['pdf-lib.min.js','jszip.min.js']:
     page=page.replace(inline,'',1)
     (out/lib).write_text(raw,encoding='utf8')
 page=page.replace("script-src 'unsafe-inline'", "script-src 'self' 'unsafe-inline'",1)
-loader="""let PDF,editing
+loader="""let PDF,editorLibrariesPromise
 function editorReady(){
- if(!editing)editing=Promise.all(['pdf-lib.min.js','jszip.min.js'].map(name=>new Promise((resolve,reject)=>{
+ if(!editorLibrariesPromise)editorLibrariesPromise=Promise.all(['pdf-lib.min.js','jszip.min.js'].map(name=>new Promise((resolve,reject)=>{
   const tag=document.createElement('script')
   tag.onload=resolve
   tag.onerror=()=>reject(Error('编辑组件加载失败'))
   tag.src='/'+name
   document.head.appendChild(tag)
- }))).then(()=>{PDF=PDFLib.PDFDocument}).catch(e=>{editing=null;throw e})
- return editing
+ }))).then(()=>{PDF=PDFLib.PDFDocument}).catch(e=>{editorLibrariesPromise=null;throw e})
+ return editorLibrariesPromise
 }
 """
 assert ',PDF=PDFLib.PDFDocument' in page
