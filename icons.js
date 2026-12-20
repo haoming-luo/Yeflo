@@ -129,8 +129,13 @@ async function addFiles(files,pos=pages.length){
  for(let file of files){
  try{
  progress('正在打开 '+file.name)
+ if(file.ref?.id){
+  const opened=list.find(d=>d.source.ref?.id===file.ref.id)
+  if(opened){existing=opened;continue}
+ }
  let raw=await file.arrayBuffer()
- const hash=await fileDigest(raw)
+ const digestTask=fileDigest(raw)
+ const hash=file.ref?.id?null:await digestTask
  const ref=file.ref??(native?await native.postMessage({identify:file.name,hash}):await window.yefloFile?.identify(file.name,file.size,hash))
  const handle=file.handle
  let same=false
@@ -138,12 +143,13 @@ async function addFiles(files,pos=pages.length){
   const s=d.source
   if(ref&&s.ref)same=ref.id===s.ref.id
   else if(handle&&s.handle)same=await handle.isSameEntry(s.handle)
-  else same=file.name===d.name&&hash===s.digest
+  else same=file.name===d.name&&(hash??await digestTask)===s.digest
   if(same){existing=d;break}
  }
  if(same)continue
  const source={file:new Blob([raw]),sizes:[],previewID:file.previewID,ref,handle,digest:hash}
  let view=await pdfjs.getDocument({data:new Uint8Array(raw),isEvalSupported:false,useSystemFonts:true,BinaryDataFactory:LocalPDFData,useWorkerFetch:false}).promise
+ source.digest=await digestTask
  if(!view.numPages)throw Error()
  source.sizes[1]=pageSize(await view.getPage(1))
  let items=Array.from({length:view.numPages},(_,i)=>({id:++uid,n:i+1,d:list.length,r:0,marks:[]}))

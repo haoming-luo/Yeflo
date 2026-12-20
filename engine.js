@@ -49,9 +49,12 @@ actions.rotate=async()=>{
  commit(next,at,docs,selected)
  }finally{progress()}
 }
-async function build(list){
+async function build(list,protectOriginal=false){
  let first=origin(list[0]),full=list.length===first.items.length&&list.every((p,i)=>origin(p)===first&&p.n===i+1)
+ if(protectOriginal&&!full)throw Error('页面数量或顺序已改变，重建文档可能丢失链接、表单或附件，请另存副本')
  let out=full?await PDF.load(await first.source.file.arrayBuffer(),{updateMetadata:false,parseSpeed:PDFLib.ParseSpeeds.Fastest}):await PDF.create(),byDoc=new Map(),copies=new Map()
+ if(protectOriginal&&['AcroForm','Perms','DSS'].some(key=>out.catalog.has(PDFLib.PDFName.of(key))))
+  throw Error('文档含有表单或数字签名信息，重新写入可能使其失效，请另存副本')
  if(!full)list.forEach((p,i)=>{if(!byDoc.has(p.d))byDoc.set(p.d,[]);byDoc.get(p.d).push(i)})
  for(let [d,ids] of byDoc){
  let buckets=[],counts=new Map()
@@ -128,7 +131,10 @@ actions.saveCurrent=async()=>{
  try{
   progress('正在保存 '+doc.name)
   if(s.handle&&await s.handle.requestPermission({mode:'readwrite'})!=='granted')throw Error('没有写入权限')
-  const bytes=await build(list),hash=await fileDigest(bytes)
+  const bytes=await build(list,true)
+  const check=await PDF.load(bytes,{updateMetadata:false,throwOnInvalidObject:true})
+  if(check.getPageCount()!==list.length)throw Error('输出页数校验失败')
+  const hash=await fileDigest(bytes)
   if(s.ref&&native)await output(bytes,null,{replace:s.ref.token,expected:s.digest,count:String(list.length)})
   else if(s.ref)await window.yefloFile.save(s.ref.token,s.digest,bytes)
   else{

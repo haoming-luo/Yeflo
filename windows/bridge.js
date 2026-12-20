@@ -1,16 +1,12 @@
 // Loaded only in the Windows bundle, before the shared reader.
 ;(()=>{
  const host=window.chrome.webview
- const recognize=offlineOCR
- let models
- offlineOCR=async canvas=>{
-  if(!models)models=Promise.all([...document.querySelectorAll('script[id^="ocr-"]')].map(async tag=>{
+ window.loadLocalOCR=async tag=>{
+  if(!tag.textContent){
    const response=await fetch('https://data.yeflo.invalid/'+tag.id)
    if(!response.ok)throw Error('无法加载离线识别模型')
    tag.textContent=await response.text()
-  })).catch(err=>{models=null;throw err})
-  await models
-  return recognize(canvas)
+  }
  }
  const requests=new Map(),refs=new WeakMap()
  let serial=0

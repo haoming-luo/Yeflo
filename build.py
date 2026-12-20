@@ -8,7 +8,17 @@ s='<template>'+html.escape('\n'.join(f+'\n'+read(root/f) for f in ['pdf-lib/LICE
 for f in ['pdf-lib.min.js','jszip.min.js']:
  s+='<script>'+read('vendor/'+f).replace('</script','<\\/script')+'\n</script>'
 for lib in ['pdf.min.mjs','pdf.worker.min.mjs']:
- code=read('vendor/'+lib).rsplit('export{',1)[0].replace('import.meta.url','location.href').replace('</script','<\\/script')
+ source=read('vendor/'+lib)
+ if lib=='pdf.worker.min.mjs':
+  worker=source.rsplit('export{',1)[0].replace('import.meta.url','location.href').replace('</script','<\\/script')
+  s+='<script type="text/plain" id="pdf-worker">'+worker+'</script>'
+  s+='<script>const workerCode=document.getElementById("pdf-worker").textContent;const pdfWorkerURL=URL.createObjectURL(new Blob([workerCode],{type:"text/javascript"}));pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([workerCode,"\\nexport {WorkerMessageHandler}"],{type:"text/javascript"}))</script>'
+  continue
+ # A local file has an opaque origin. Its own blob worker needs no CDN import wrapper.
+ source=source.replace('PDFWorker._isSameOrigin(window.location,t)||','t.startsWith("blob:")||PDFWorker._isSameOrigin(window.location,t)||')
+ assert source.count('new Worker(t,{type:"module"})')==1
+ source=source.replace('new Worker(t,{type:"module"})','new Worker(pdfWorkerURL)')
+ code=source.rsplit('export{',1)[0].replace('import.meta.url','location.href').replace('</script','<\\/script')
  s+='<script>(()=>{\n'+code+'\n})();</script>'
 resources=[p for sub in ['cmaps','standard_fonts','wasm'] for p in (root/'pdfjs-dist'/sub).iterdir() if p.is_file()]
 s+='<template>'+html.escape('\n'.join(read(p) for p in resources if p.name.startswith('LICENSE')))+'</template>'

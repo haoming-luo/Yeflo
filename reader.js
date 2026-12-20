@@ -333,7 +333,11 @@ function enqueue(el,small){
  pump()
 }
 function pump(){
- if(fastScroll&&!grid)return
+ if(fastScroll&&!grid){
+  const sheet=reader.children[at]
+  if(sheet&&!sheet.firstChild)quickPage(sheet)
+  return
+ }
  if(!grid&&reader.children[at]?.loading&&!reader.children[at].done)return
  const priority=(el,small)=>el===warmPage&&el.index!==at?1.5:Math.abs(el.index-at)*2+Number(small)
  queue.sort(([a,sa],[b,sb])=>priority(a,sa)-priority(b,sb))
@@ -370,7 +374,7 @@ async function paintPage(el,small){
  if(small&&thumbs.has(key)){paintThumb(el,thumbs.get(key));el.done=true;return}
  if(small&&doc.source.previewID&&!p.r){
   const jpg=await window.webkit.messageHandlers.thumbnail.postMessage({id:doc.source.previewID,page:p.n}).catch(()=>null)
-  if(!el.isConnected)return
+  if(!el.isConnected||!el.visible){el.retry=true;return}
   if(jpg){
    const url='data:image/jpeg;base64,'+jpg
    storeThumb(key,url);paintThumb(el,url);el.done=true
@@ -418,6 +422,7 @@ async function paintPage(el,small){
  }}))
  let layer=new pdfjs.TextLayer({textContentSource:source,container:txt,viewport:v2})
  await layer.render()
+ if(!doc.txt.has(p.n))doc.txt.set(p.n,searchIndex(items.map(t=>t.str)).text)
  if(!rotation)indexTextRuns(txt,layer.textDivs,items,pg,v2)
  await links(el,pg,v2)
  if(el.visible&&txt.childElementCount)liveTables.prepare(txt,pg,v2)
@@ -520,7 +525,18 @@ async function extractContent(page){
  }finally{stream.releaseLock()}
  return {items}
 }
-const pageMatches=new Map()
+const pageMatches=new Map(),pendingText=new WeakMap()
+function indexPage(d,n){
+ if(d.txt.has(n))return d.txt.get(n)
+ if(!pendingText.has(d))pendingText.set(d,new Map())
+ const jobs=pendingText.get(d)
+ if(!jobs.has(n))jobs.set(n,d.view.getPage(n).then(extractContent).then(content=>{
+  const text=searchIndex(content.items.map(t=>t.str||'')).text
+  d.txt.set(n,text)
+  return text
+ }).finally(()=>jobs.delete(n)))
+ return jobs.get(n)
+}
 async function findText(){
  clearSearch()
  let id=queryId,q=searchIndex([$('query').value]).text
@@ -532,8 +548,7 @@ async function findText(){
  let rows=d.recognized?.get(p.n+':'+p.r)
  if(!rows&&!d.txt.has(p.n)){
  try{
- let page=await d.view.getPage(p.n),content=await extractContent(page)
- d.txt.set(p.n,searchIndex(content.items.map(t=>t.str||'')).text)
+ await indexPage(d,p.n)
  }catch{if(id!==queryId)return;continue}
  }
  if(id!==queryId)return

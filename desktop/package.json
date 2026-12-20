@@ -1,7 +1,7 @@
 {
   "name": "simple-pdf",
   "productName": "Yeflo",
-  "version": "1.4.16",
+  "version": "1.5.0",
   "main": "main.cjs",
   "license": "MIT"
 }

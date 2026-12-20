@@ -266,7 +266,11 @@ function paragraphText(lines){
  else if(list)out+='\n'
  else if(section)out+='\n\n'
  else if(newPara)out+='\n'
- else if(/[a-z]{3,}-$/.test(out)&&/^[a-z]/.test(str))out=out.slice(0,-1)
+ else if(/[-‑]$/.test(out)&&/^\p{L}/u.test(str)){
+  // Join ordinary line-end splits, retaining common technical compound modifiers.
+  const compound=/(?:^|\s)(?:\w+-)+\w+-$|\b(?:well|non|self|high|low|long|short|large|small|first|second|third|finite|time|room|cross|multi|pre|post|anti|quasi|two|three|one|in|out|near|far|temperature|stress|strain|frequency|energy|heat|state|real|full|open|single|double|electron|phonon|solid|steady)-$/i
+  if(/[a-z]{3,}-$/.test(out)&&/^[a-z]/.test(str)&&!compound.test(out))out=out.slice(0,-1)
+ }
  else if(!/[\p{Script=Han}，。；：、？！“‘（《]$/u.test(out)&&!/^[\p{Script=Han}，。；：、？！）》,.!?]/u.test(str))out+=' '
  }
  out+=str

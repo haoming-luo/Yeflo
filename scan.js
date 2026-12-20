@@ -1,14 +1,16 @@
 async function offlineOCR(c){
+ if(window.loadLocalOCR)await window.loadLocalOCR($('ocr-source'))
  const url=URL.createObjectURL(new Blob([$('ocr-source').textContent],{type:'text/javascript'}))
  let worker,timer
  try{
  worker=new Worker(url)
  const {width,height}=c,pixels=c.getContext('2d').getImageData(0,0,width,height).data
  return await new Promise((resolve,reject)=>{
- worker.onmessage=({data})=>{
+ worker.onmessage=async({data})=>{
   if(data.language){
    const model=$('ocr-'+data.language)
    if(!model)return reject(Error('Missing OCR model'))
+   try{if(window.loadLocalOCR)await window.loadLocalOCR(model)}catch(e){reject(e);return}
    worker.postMessage({model:model.textContent})
   }else if(data.error)reject(Error(data.error))
   else resolve(data.rows)
