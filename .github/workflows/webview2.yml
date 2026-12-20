@@ -8,6 +8,8 @@ permissions:
 jobs:
   validate:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: '1'
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
@@ -15,7 +17,9 @@ jobs:
         run: |
           python -m pip install pillow
           python build.py
+          if ($LASTEXITCODE) { throw 'HTML build failed' }
           $version = python windows/prepare.py
+          if (!$version) { throw 'Windows bundle failed' }
           dotnet build windows/Yeflo.csproj -c Release -p:Version=$version -o dist/win
       - name: Prepare runner
         run: |
@@ -27,6 +31,9 @@ jobs:
           }
       - name: Exercise packaged WebView2
         run: node windows/check.js
+      - name: Measure Windows native rendering
+        shell: powershell
+        run: .\windows\native-bench.ps1
       - name: Package
         run: Compress-Archive dist/win/* dist/Yeflo-Windows-x64.zip
       - uses: actions/upload-artifact@v6

@@ -12,6 +12,7 @@ async function check(){
  }
  const file=path.resolve('dist','测试 document.pdf')
  fs.writeFileSync(file,await pdf.save())
+ fs.copyFileSync(file,'dist/benchmark.pdf')
  const exe=path.resolve('dist/win/Yeflo.exe')
  const start=Date.now()
  const child=spawn(exe,[file],{env:{...process.env,YEFLO_CI:'1',WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=9237'}})
@@ -39,6 +40,31 @@ async function check(){
   await p.waitForFunction(()=>!changed&&$('busy').hidden)
   assert.equal((await PDFDocument.load(fs.readFileSync(file))).getPage(0).getRotation().angle%360!==0,true)
   console.log('launch, dedup, save passed')
+  await p.evaluate(()=>actions.rotate())
+  const bytes=Buffer.concat([fs.readFileSync(file),Buffer.from('\n% external change\n')])
+  fs.writeFileSync(file,bytes)
+  await p.keyboard.press('Control+s')
+  await p.waitForFunction(()=>$('message').open&&changed)
+  assert.deepEqual(fs.readFileSync(file),bytes)
+  console.log('external edit protection passed')
+  await p.evaluate(()=>$('message').close())
+  console.log('benchmark PDF.js',await p.evaluate(async()=>{
+   const result=[]
+   for(const width of [340,1224]){
+    const times=[]
+    for(let n=1;n<=11;n++){
+     const start=performance.now(),page=await docs[0].view.getPage(n)
+     const canvas=document.createElement('canvas')
+     canvas.width=width;canvas.height=Math.ceil(width*792/612)
+     await page.render({canvasContext:canvas.getContext('2d'),viewport:page.getViewport({scale:width/612})}).promise
+     await new Promise(r=>canvas.toBlob(r,'image/png'))
+     times.push(performance.now()-start)
+    }
+    const sorted=times.slice(1).sort((a,b)=>a-b)
+    result.push({width,first:times[0],median:(sorted[4]+sorted[5])/2})
+   }
+   return JSON.stringify(result)
+  }))
  }finally{if(browser)await browser.close();child.kill()}
 }
 check().catch(e=>{console.error(e);process.exit(1)})
