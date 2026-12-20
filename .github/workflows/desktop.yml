@@ -9,11 +9,32 @@ on:
 permissions:
   contents: write
 jobs:
+  windows:
+    uses: ./.github/workflows/webview2.yml
+    permissions:
+      contents: read
+  attach-windows:
+    if: inputs.draft != ''
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: Windows-WebView2
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.draft }}
+        run: |
+          set -eu
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          gh release upload "$TAG" Yeflo-Windows-x64.zip
   package:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        platform: [win32, linux]
+        platform: [linux]
     steps:
       - uses: actions/checkout@v5
       - run: for file in *.js desktop/main.cjs; do node --check "$file"; done
@@ -30,15 +51,10 @@ jobs:
           unzip -q "$file" -d Yeflo
           mkdir -p Yeflo/resources/app
           cp desktop/* logo.png dist/"Yeflo.html" LICENSE Yeflo/resources/app/
-          if [ "$TARGET" = linux ]; then
-            mv Yeflo/electron Yeflo/Yeflo
-            chmod +x Yeflo/Yeflo
-            test -x Yeflo/Yeflo
-            tar czf Yeflo-Linux-x64.tar.gz Yeflo
-          else
-            mv Yeflo/electron.exe "Yeflo/Yeflo.exe"
-            zip -qr Yeflo-Windows-x64.zip Yeflo
-          fi
+          mv Yeflo/electron Yeflo/Yeflo
+          chmod +x Yeflo/Yeflo
+          test -x Yeflo/Yeflo
+          tar czf Yeflo-Linux-x64.tar.gz Yeflo
       - uses: actions/upload-artifact@v6
         with:
           name: package-${{ matrix.platform }}

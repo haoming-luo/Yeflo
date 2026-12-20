@@ -10,9 +10,18 @@ Image.open(root / 'logo.png').save(win / 'Yeflo.ico',sizes=[(i,i) for i in (16,2
 page = (root / 'dist/Yeflo.html').read_text(encoding='utf8')
 bridge = (win / 'bridge.js').read_text(encoding='utf8')
 page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
-page = page.replace('<body>', '<body><script>'+bridge+'</script>', 1)
+page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)
+end = page.index('</script>',page.index('const pdfjs='))
+probe = ''
 if '--test' in sys.argv:
-    page=page.replace('</body>', '<script>'+(win/'probe.js').read_text(encoding='utf8')+'</script></body>')
+    page=page.replace('<body>', """<body><script>
+    window.addEventListener('error',e=>document.title='FAIL '+e.message+' line '+e.lineno)
+    window.addEventListener('unhandledrejection',e=>document.title='FAIL '+e.reason)
+    document.title='test '+navigator.userAgent
+    </script>""",1)
+    end = page.index('</script>',page.index('const pdfjs='))
+    probe=(win/'probe.js').read_text(encoding='utf8')
+page=page[:end]+"\nwindow.yefloCanClose=()=>!changed&&$('busy').hidden;\n"+probe+"\n})();"+page[end:]
 out = win / 'web'
 out.mkdir(exist_ok=True)
 (out / 'Yeflo.html').write_text(page, encoding='utf8', newline='')

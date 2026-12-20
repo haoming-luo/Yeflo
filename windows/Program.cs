@@ -154,7 +154,7 @@ sealed class Reader : Form {
         e.Cancel=true;
         if(ticket!=null)return;
         try{
-            if(await Core.ExecuteScriptAsync("changed || !$('busy').hidden")!="false" &&
+            if(await Core.ExecuteScriptAsync("window.yefloCanClose()")!="true" &&
                MessageBox.Show(this,"关闭并放弃未保存的修改？","Yeflo",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
         }catch{ return; }
         closing=true;Close();

@@ -3,6 +3,7 @@ on:
   push:
     branches: [test/windows-webview2]
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -27,12 +28,14 @@ jobs:
           }
       - name: Exercise packaged WebView2
         run: |
+          $original = (Get-FileHash dist/win/web/Yeflo.html).Hash
           python windows/prepare.py --test
           Copy-Item windows/web/Yeflo.html dist/win/web/
           node windows/test-host.js
           if ($LASTEXITCODE) { throw 'Windows app regression' }
           python windows/prepare.py
           Copy-Item windows/web/Yeflo.html dist/win/web/
+          if ((Get-FileHash dist/win/web/Yeflo.html).Hash -ne $original) { throw 'Test bundle not removed' }
       - name: Measure Windows native rendering
         if: always() && hashFiles('dist/benchmark.pdf') != ''
         shell: powershell
