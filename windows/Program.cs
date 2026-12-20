@@ -129,11 +129,21 @@ sealed class Reader : Form {
             e.Response=env.CreateWebResourceResponse(null,404,"Not found","");
         };
         Core.DownloadStarting+=(_,e)=>{
-            using(var dialog=new SaveFileDialog {FileName=Path.GetFileName(e.ResultFilePath),OverwritePrompt=true}){
-                e.Handled=true;
-                if(dialog.ShowDialog(this)==DialogResult.OK)e.ResultFilePath=dialog.FileName;
-                else e.Cancel=true;
-            }
+            var deferral=e.GetDeferral();
+            e.Handled=true;
+            BeginInvoke(new Action(()=>{
+                try{
+                    using(var dialog=new SaveFileDialog {FileName=Path.GetFileName(e.ResultFilePath),OverwritePrompt=true}){
+                        while(dialog.ShowDialog(this)==DialogResult.OK){
+                            if(!paths.Values.Contains(dialog.FileName,StringComparer.OrdinalIgnoreCase)){
+                                e.ResultFilePath=dialog.FileName;return;
+                            }
+                            MessageBox.Show(this,"请为副本选择其他文件名，以免覆盖原件。","Yeflo");
+                        }
+                        e.Cancel=true;
+                    }
+                }catch{e.Cancel=true;}finally{deferral.Complete();}
+            }));
         };
         Core.WebMessageReceived+=Message;
         bool held=false;

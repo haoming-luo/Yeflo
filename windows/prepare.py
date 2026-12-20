@@ -17,13 +17,38 @@ def defer(match):
     return '<script type="text/plain" id="'+match[1]+'"></script>'
 page,count=re.subn(r'<script(?: type="text/plain")? id="(ocr-[a-z_]+)"(?: type="text/plain")?>(.*?)</script>',defer,page,flags=re.S)
 assert count==9
-page = page.replace("default-src 'none';", "default-src 'none'; connect-src https://data.yeflo.invalid;", 1)
+# Keep fonts, CMaps and image codecs offline without parsing a 3 MB JSON
+# object on every launch. The shared PDF.js factory requests them by name.
+import base64
+resources=re.search(r'const packed=(\{.*?\});class LocalPDFData',page)
+assert resources
+assets=json.loads(resources[1])
+for filename,data in assets.items():
+    assert Path(filename).name==filename
+    (out/filename).write_bytes(base64.b64decode(data))
+factory="""class LocalPDFData{
+ async fetch({filename}){
+  if(!/^[a-z0-9_.-]+\\.(?:bcmap|ttf|pfb|wasm)$/i.test(filename))throw Error('Invalid PDF resource')
+  const response=await fetch('/'+filename)
+  if(!response.ok)throw Error('Missing PDF resource')
+  return new Uint8Array(await response.arrayBuffer())
+ }
+}"""
+page=page[:resources.start()]+factory+page[page.index('</script>',resources.end()):]
+worker=re.search(r'<script type="text/plain" id="pdf-worker">(.*?)</script><script>const workerCode=.*?</script>',page,re.S)
+assert worker
+(out/'pdf-worker.js').write_text(worker[1]+'\nexport {WorkerMessageHandler};',encoding='utf8')
+page=page[:worker.start()]+"<script>pdfjsLib.GlobalWorkerOptions.workerSrc='/pdf-worker.js'</script>"+page[worker.end():]
+page=page.replace('new Worker(pdfWorkerURL)','new Worker(t,{type:"module"})',1)
+page=page.replace("worker-src blob:","worker-src 'self' blob:",1)
+page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self' https://data.yeflo.invalid;", 1)
 page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)
 end = page.index('</script>',page.index('const pdfjs='))
 probe = ''
 if '--test' in sys.argv:
     page=page.replace('<body>', """<body><script>
     console.error=e=>document.title='error '+e
+    console.warn=e=>{if(String(e).includes('fake worker'))document.title='FAIL worker fallback'}
     window.addEventListener('error',e=>document.title='FAIL '+e.message+' line '+e.lineno)
     window.addEventListener('unhandledrejection',e=>document.title='FAIL '+e.reason)
     document.title='test '+navigator.userAgent

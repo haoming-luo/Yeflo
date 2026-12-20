@@ -985,6 +985,10 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   panel.beginSheetModal(for:win){res in
    defer {self.data=Data();self.saving=false}
    guard res == .OK,let url=panel.url else {replyHandler(false,nil);return}
+   let target=url.standardizedFileURL.resolvingSymlinksInPath()
+   if self.originals.values.contains(where:{$0.standardizedFileURL.resolvingSymlinksInPath()==target}){
+    replyHandler(nil,"请为副本选择其他文件名，以免覆盖原件。");return
+   }
    do {try self.data.write(to:url,options:.atomic);replyHandler(true,nil)}
    catch {replyHandler(nil,error.localizedDescription)}
   }

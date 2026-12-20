@@ -9,6 +9,11 @@
  try{
   await until(()=>reader.querySelector('.txt span')&&pages.length===32,'load')
   log('rendered')
+  const factory=new LocalPDFData()
+  for(const filename of ['LiberationSans-Regular.ttf','78-EUC-H.bcmap','openjpeg.wasm']){
+   if((await factory.fetch({filename})).length<100)throw Error('resource '+filename)
+  }
+  log('offline resources passed')
   await until(()=>$('toast').textContent.includes('已打开')&&docs.length===1,'duplicate')
   await actions.rotate()
   ctrl('s')
