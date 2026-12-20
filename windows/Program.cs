@@ -104,8 +104,9 @@ sealed class Reader : Form {
         Core.NewWindowRequested+=(_,e)=>e.Handled=true;
         Core.AddWebResourceRequestedFilter(Origin+"*",CoreWebView2WebResourceContext.All);
         Core.WebResourceRequested+=(_,e)=>{
-            if(e.Request.Uri==url){
-                var page=File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web","Yeflo.html"));
+            if(e.Request.Uri==url||System.Text.RegularExpressions.Regex.IsMatch(e.Request.Uri,@"^https://yeflo\.invalid/ocr-[a-z_]+$")){
+                string name=e.Request.Uri==url?"Yeflo.html":new Uri(e.Request.Uri).Segments.Last();
+                var page=File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web",name));
                 e.Response=env.CreateWebResourceResponse(page,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
                 return;
             }

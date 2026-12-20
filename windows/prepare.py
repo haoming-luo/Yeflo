@@ -3,12 +3,20 @@ from pathlib import Path
 from PIL import Image
 import json
 import sys
+import re
 
 root = Path(__file__).resolve().parent.parent
 win = root / 'windows'
 Image.open(root / 'logo.png').save(win / 'Yeflo.ico',sizes=[(i,i) for i in (16,24,32,48,64,128,256)])
 page = (root / 'dist/Yeflo.html').read_text(encoding='utf8')
 bridge = (win / 'bridge.js').read_text(encoding='utf8')
+out = win / 'web'
+out.mkdir(exist_ok=True)
+def defer(match):
+    (out / match[1]).write_text(match[2], encoding='utf8', newline='')
+    return '<script type="text/plain" id="'+match[1]+'"></script>'
+page,count=re.subn(r'<script(?: type="text/plain")? id="(ocr-[a-z_]+)">(.*?)</script>',defer,page,flags=re.S)
+assert count==9
 page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
 page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)
 end = page.index('</script>',page.index('const pdfjs='))
@@ -23,7 +31,5 @@ if '--test' in sys.argv:
     end = page.index('</script>',page.index('const pdfjs='))
     probe=(win/'probe.js').read_text(encoding='utf8')
 page=page[:end]+"\nwindow.yefloCanClose=()=>!changed&&$('busy').hidden;\n"+probe+"\n})();"+page[end:]
-out = win / 'web'
-out.mkdir(exist_ok=True)
 (out / 'Yeflo.html').write_text(page, encoding='utf8', newline='')
 print(json.loads((root / 'desktop/package.json').read_text())['version'])

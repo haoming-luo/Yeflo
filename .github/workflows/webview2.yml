@@ -40,6 +40,15 @@ jobs:
         if: always() && hashFiles('dist/benchmark.pdf') != ''
         shell: powershell
         run: .\windows\native-bench.ps1
+      - name: Compare reader startup on the same runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v45.7.0 -R electron/electron -p electron-v45.7.0-win32-x64.zip -p SHASUMS256.txt
+          $hash = (Get-FileHash electron-v45.7.0-win32-x64.zip).Hash
+          if (!(Select-String -Path SHASUMS256.txt -Pattern "^$hash\s+\*?electron-v45.7.0-win32-x64.zip$")) { throw 'Bad Electron hash' }
+          Expand-Archive electron-v45.7.0-win32-x64.zip dist/electron
+          node windows/compare.js
       - name: Package
         run: Compress-Archive dist/win/* dist/Yeflo-Windows-x64.zip
       - uses: actions/upload-artifact@v6
