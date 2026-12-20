@@ -1,0 +1,16 @@
+"""Package only the Windows copy; leave standalone Yeflo.html untouched."""
+from pathlib import Path
+from PIL import Image
+import json
+
+root = Path(__file__).resolve().parent.parent
+win = root / 'windows'
+Image.open(root / 'logo.png').save(win / 'Yeflo.ico',sizes=[(i,i) for i in (16,24,32,48,64,128,256)])
+page = (root / 'dist/Yeflo.html').read_text(encoding='utf8')
+bridge = (win / 'bridge.js').read_text(encoding='utf8')
+page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
+page = page.replace('<body>', '<body><script>'+bridge+'</script>', 1)
+out = win / 'web'
+out.mkdir(exist_ok=True)
+(out / 'Yeflo.html').write_text(page, encoding='utf8', newline='')
+print(json.loads((root / 'desktop/package.json').read_text())['version'])
