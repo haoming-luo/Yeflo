@@ -15,10 +15,16 @@ using Microsoft.Web.WebView2.WinForms;
 
 sealed class Program : WindowsFormsApplicationBase {
     [STAThread] static void Main(string[] args) {
-        Application.EnableVisualStyles();
-        new Program().Run(args);
+        try{
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+            new Program().Run(args);
+        }catch(Exception ex){
+            if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")File.WriteAllText("failure.log",ex.ToString());
+            else MessageBox.Show(ex.Message,"Yeflo");
+            Environment.ExitCode=1;
+        }
     }
-    Program() { IsSingleInstance=true; }
+    Program() { EnableVisualStyles=true; IsSingleInstance=true; }
     protected override void OnCreateMainForm() => MainForm=new Reader(CommandLineArgs);
     protected override void OnStartupNextInstance(StartupNextInstanceEventArgs e) {
         e.BringToForeground=true;
@@ -43,6 +49,7 @@ sealed class Reader : Form {
     string url;
     public Reader(IEnumerable<string> args) {
         Text="Yeflo"; Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        TraceStage("reader");
         MinimumSize=new Size(420,400); Size=new Size(1240,850); StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(view);
         try { recent.AddRange(json.Deserialize<string[]>(File.ReadAllText(history)).Where(IsPdf).Take(10)); }catch{}
@@ -73,9 +80,15 @@ sealed class Reader : Form {
         Activate();
         if(files.Length>0)Core.PostWebMessageAsJson(json.Serialize(new {open=files.Where(File.Exists).Select(Register).ToArray()}));
     }
+    static void TraceStage(string stage){
+        if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")File.AppendAllText("stages.log",stage+"\n");
+    }
     async Task Start() {
+        TraceStage("start");
         var env=await CoreWebView2Environment.CreateAsync(null,profile);
+        TraceStage("environment");
         await view.EnsureCoreWebView2Async(env);
+        TraceStage("initialized");
         var s=Core.Settings;
         s.AreDefaultContextMenusEnabled=false;
         s.AreDevToolsEnabled=false;
@@ -118,6 +131,7 @@ sealed class Reader : Form {
         };
         view.KeyUp+=(_,e)=>held=false;
         view.LostFocus+=(_,e)=>held=false;
+        Core.NavigationCompleted+=(_,e)=>TraceStage("navigation "+e.WebErrorStatus);
         Core.Navigate(url);
     }
     void Toggle(){

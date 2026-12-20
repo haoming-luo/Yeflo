@@ -32,6 +32,7 @@ jobs:
       - name: Exercise packaged WebView2
         run: node windows/check.js
       - name: Measure Windows native rendering
+        if: always() && hashFiles('dist/benchmark.pdf') != ''
         shell: powershell
         run: .\windows\native-bench.ps1
       - name: Package

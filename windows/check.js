@@ -21,7 +21,7 @@ async function check(){
   for(let i=0;i<100&&!browser;i++){
    if(child.exitCode!=null)throw Error(fs.existsSync('failure.log')?fs.readFileSync('failure.log','utf8'):'early exit '+child.exitCode)
    await wait(200)
-   try{browser=await chromium.connectOverCDP('http://127.0.0.1:9237',{timeout:2000})}catch{}
+   try{browser=await chromium.connectOverCDP('http://127.0.0.1:9237',{timeout:3000})}catch(e){if(i===90)console.log('test:',e.message)}
   }
   assert(browser,'WebView2 not running')
   const p=browser.contexts()[0].pages()[0]
@@ -48,6 +48,22 @@ async function check(){
   assert.deepEqual(fs.readFileSync(file),bytes)
   console.log('external edit protection passed')
   await p.evaluate(()=>$('message').close())
+  const scanned=await p.evaluate(async()=>{
+   const c=document.createElement('canvas')
+   c.width=1000;c.height=320
+   const ctx=c.getContext('2d')
+   ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)
+   ctx.fillStyle='black';ctx.font='46px Arial'
+   for(let i=0;i<4;i++)ctx.fillText('Thermal transport in materials',40,64+i*68)
+   return (await offlineOCR(c)).map(r=>r.text).join(' ')
+  })
+  assert.match(scanned,/transport/i)
+  console.log('offline OCR passed')
+  await p.keyboard.press('Control+2')
+  await p.waitForFunction(()=>grid&&board.querySelector('.thumb img'))
+  await p.keyboard.press('Control+1')
+  await p.waitForFunction(()=>!grid&&reader.querySelector('canvas'))
+  console.log('grid thumbnails and shortcuts passed')
   console.log('benchmark PDF.js',await p.evaluate(async()=>{
    const result=[]
    for(const width of [340,1224]){
@@ -65,6 +81,9 @@ async function check(){
    }
    return JSON.stringify(result)
   }))
- }finally{if(browser)await browser.close();child.kill()}
+ }finally{
+  for(const name of ['stages.log','failure.log'])if(fs.existsSync(name))console.log('test:',fs.readFileSync(name,'utf8'))
+  if(browser)await browser.close();child.kill()
+ }
 }
 check().catch(e=>{console.error(e);process.exit(1)})
