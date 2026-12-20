@@ -15,7 +15,7 @@ out.mkdir(exist_ok=True)
 def defer(match):
     (out / match[1]).write_text(match[2], encoding='utf8', newline='')
     return '<script type="text/plain" id="'+match[1]+'"></script>'
-page,count=re.subn(r'<script(?: type="text/plain")? id="(ocr-[a-z_]+)">(.*?)</script>',defer,page,flags=re.S)
+page,count=re.subn(r'<script(?: type="text/plain")? id="(ocr-[a-z_]+)"(?: type="text/plain")?>(.*?)</script>',defer,page,flags=re.S)
 assert count==9
 page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self';", 1)
 page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)
