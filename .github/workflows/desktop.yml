@@ -1,5 +1,7 @@
 name: Desktop packages
 on:
+  push:
+    branches: [candidate/1.5.0]
   workflow_dispatch:
     inputs:
       draft:
@@ -55,6 +57,16 @@ jobs:
           chmod +x Yeflo/Yeflo
           test -x Yeflo/Yeflo
           tar czf Yeflo-Linux-x64.tar.gz Yeflo
+      - name: Exercise Linux reader under Xvfb
+        run: |
+          set -eu
+          npm install --no-save pdf-lib@1.17.1
+          node -e "require('pdf-lib').PDFDocument.create().then(async d=>{d.addPage().drawText('Yeflo offline');d.addPage();require('fs').writeFileSync('sample.pdf',await d.save())})"
+          node -e "const fs=require('fs');fs.appendFileSync('Yeflo/resources/app/main.cjs','\\n'+fs.readFileSync('benchmark/linux.js','utf8'))"
+          sudo chown root:root Yeflo/chrome-sandbox
+          sudo chmod 4755 Yeflo/chrome-sandbox
+          timeout 45 xvfb-run -a ./Yeflo/Yeflo "$PWD/sample.pdf"
+          node -e "require('pdf-lib').PDFDocument.load(require('fs').readFileSync('sample.pdf')).then(d=>require('node:assert').equal(d.getPage(0).getRotation().angle,270))"
       - uses: actions/upload-artifact@v6
         with:
           name: package-${{ matrix.platform }}

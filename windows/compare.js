@@ -7,7 +7,7 @@ const check=setInterval(()=>{
  if(!document.querySelector('#reader .txt span'))return
  clearInterval(check)
  document.title='TIMING '+Math.round(performance.now()-startTime)
-},20)
+},10)
 </script>`
 fs.cpSync('dist/win','dist/temp-win',{recursive:true})
 fs.cpSync('desktop','dist/electron/resources/app',{recursive:true})
@@ -23,8 +23,8 @@ async function measure(exe){
  fs.writeFileSync('stages.log','')
  const start=Date.now(),app=spawn(path.resolve('dist',exe),[path.resolve('dist/benchmark.pdf')],{env:{...process.env,YEFLO_CI:'1'}})
  try{
-  for(let n=0;n<600;n++){
-   await new Promise(r=>setTimeout(r,50))
+  for(let n=0;n<3000;n++){
+   await new Promise(r=>setTimeout(r,10))
    const match=/TIMING (\d+)/.exec(fs.readFileSync('stages.log','utf8'))
    if(match)return [Date.now()-start,+match[1]]
   }
@@ -36,7 +36,13 @@ async function measure(exe){
 }
 ;(async()=>{
  const electron='electron/electron.exe',win='temp-win/Yeflo.exe'
- for(const exe of [electron,win,win,electron,electron,win,win,electron]){
-  console.log('benchmark [launch, reader] ms',exe,await measure(exe))
+ const samples={[electron]:[],[win]:[]}
+ for(const exe of [electron,win,win,electron,electron,win,win,electron,win,electron,electron,win]){
+  const result=await measure(exe)
+  samples[exe].push(result[0])
+  console.log('benchmark [launch, reader] ms',exe,result)
+ }
+ for(const [exe,[first,...times]] of Object.entries(samples)){
+  console.log('benchmark',exe,'first comparison',first,'warm median',times.sort((a,b)=>a-b)[2])
  }
 })().catch(e=>{console.error(e);process.exit(1)})

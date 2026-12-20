@@ -85,7 +85,8 @@ sealed class Reader : Form {
         if(files.Length>0)Core.PostWebMessageAsJson(json.Serialize(new {open=files.Where(File.Exists).Select(Register).ToArray()}));
     }
     static void TraceStage(string stage){
-        if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")File.AppendAllText("stages.log",stage+"\n");
+        if(Environment.GetEnvironmentVariable("YEFLO_CI")=="1")
+            File.AppendAllText("stages.log",DateTime.UtcNow.ToString("HH:mm:ss.fff")+" "+stage+"\n");
     }
     async Task Start() {
         TraceStage("start");
