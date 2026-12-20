@@ -1,0 +1,25 @@
+name: Recover verified Linux draft artifact
+on:
+  push:
+    branches: [ops/attach-150-linux]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          set -eu
+          sha=6c082cab5038a5249f9528973fbafb3ed5a0a425
+          test "$(gh run view 50593559319 --json headSha --jq .headSha)" = "$sha"
+          test "$(gh release view v1.5.0 --json targetCommitish --jq .targetCommitish)" = "$sha"
+          test "$(gh release view v1.5.0 --json isDraft --jq .isDraft)" = true
+          gh run download 50593559319 -n package-linux
+          echo '147d8839d1eb0691ea7935e9eb47200395efe271779936dae39fc0606e00ac8c  Yeflo-Linux-x64.tar.gz' | sha256sum -c -
+          if ! gh release view v1.5.0 --json assets --jq '.assets[].name' | grep -Fxq Yeflo-Linux-x64.tar.gz; then
+            gh release upload v1.5.0 Yeflo-Linux-x64.tar.gz
+          fi
