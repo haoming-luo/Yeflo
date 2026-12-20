@@ -1,6 +1,6 @@
 <p align="center"><img src="logo.png" width="104" alt="Yeflo"></p>
 <h1 align="center">Yeflo PDF Editor</h1>
-<p align="center"><strong>Beautifully simple. Effortless to use.</strong><br>页福楼 · 极简、漂亮，顺手到忘了工具的存在。</p>
+<p align="center"><strong>Beautifully simple. Effortlessly powerful. Completely free.</strong><br>美极至简，大巧天工。</p>
 <p align="center"><a href="https://github.com/haoming-luo/Yeflo-PDF-Editor/releases/latest"><strong>下载 Yeflo · Download</strong></a>　·　<a href="GUIDE.md">使用指南</a>　·　<a href="LICENSE">MIT</a></p>
 
 ---
