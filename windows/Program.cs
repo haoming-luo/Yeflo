@@ -100,13 +100,18 @@ sealed class Reader : Form {
         s.IsStatusBarEnabled=false;
         s.AreHostObjectsAllowed=false;
         url=Page+(pending.Count>0?"?open":"");
-        Core.SetVirtualHostNameToFolderMapping("yeflo.invalid",Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web"),CoreWebView2HostResourceAccessKind.Deny);
         Core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=url||ready;
         Core.NewWindowRequested+=(_,e)=>e.Handled=true;
-        Core.AddWebResourceRequestedFilter(Origin+"file/*",CoreWebView2WebResourceContext.All);
+        Core.AddWebResourceRequestedFilter(Origin+"*",CoreWebView2WebResourceContext.All);
         Core.WebResourceRequested+=(_,e)=>{
+            if(e.Request.Uri==url){
+                var page=File.OpenRead(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web","Yeflo.html"));
+                e.Response=env.CreateWebResourceResponse(page,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                return;
+            }
+            TraceStage("resource "+e.ResourceContext);
             var token=new Uri(e.Request.Uri).AbsolutePath.Split('/').Last();
-            if(e.Request.Method=="GET"&&paths.TryGetValue(token,out var file)){
+            if(e.Request.Uri==Origin+"file/"+token&&e.Request.Method=="GET"&&paths.TryGetValue(token,out var file)){
                 try{
                     var f=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
                     e.Response=env.CreateWebResourceResponse(f,200,"OK","Content-Type: application/pdf\r\nCache-Control: no-store");return;

@@ -15,6 +15,7 @@ end = page.index('</script>',page.index('const pdfjs='))
 probe = ''
 if '--test' in sys.argv:
     page=page.replace('<body>', """<body><script>
+    console.error=e=>document.title='error '+e
     window.addEventListener('error',e=>document.title='FAIL '+e.message+' line '+e.lineno)
     window.addEventListener('unhandledrejection',e=>document.title='FAIL '+e.reason)
     document.title='test '+navigator.userAgent

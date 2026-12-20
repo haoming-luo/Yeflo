@@ -17,7 +17,7 @@
   const files=[]
   for(const ref of refs){
    const response=await fetch('/file/'+ref.token,{cache:'no-store'})
-   if(!response.ok)throw Error('无法读取 PDF')
+   if(!response.ok)throw Error('无法读取 PDF ('+response.status+')')
    files.push(Object.assign(new File([await response.blob()],ref.name,{type:'application/pdf'}),{ref}))
   }
   return files
@@ -28,7 +28,7 @@
    const files=await load(refs)
    while(!$('busy').hidden)await new Promise(r=>setTimeout(r,40))
    await addFiles(files)
-  }).catch(()=>warn('未能读取文件，请重新打开'))
+  }).catch(e=>warn('未能读取文件：'+e.message))
   return queue
  }
  host.addEventListener('message',({data})=>{
