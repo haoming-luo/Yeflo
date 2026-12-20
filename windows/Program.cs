@@ -56,9 +56,14 @@ sealed class Reader : Form {
         TraceStage("reader");
         MinimumSize=new Size(420,400); Size=new Size(1240,850); StartPosition=FormStartPosition.CenterScreen;
         Controls.Add(view);
-        try { recent.AddRange(json.Deserialize<string[]>(File.ReadAllText(history)).Where(IsPdf).Take(10)); }catch{}
         Open(args);
-        Load+=async (_,__)=>{try{await Start();}catch(Exception ex){Fail(ex.Message);}};
+        Load+=async (_,__)=>{
+            try{
+                var startup=Start();
+                try { recent.AddRange(json.Deserialize<string[]>(File.ReadAllText(history)).Where(IsPdf).Take(10)); }catch{}
+                await startup;
+            }catch(Exception ex){Fail(ex.Message);}
+        };
         FormClosing+=ClosingReader;
         FormClosed+=(_,__)=>Abort();
     }

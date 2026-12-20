@@ -39,7 +39,28 @@ worker=re.search(r'<script type="text/plain" id="pdf-worker">(.*?)</script><scri
 assert worker
 (out/'pdf-worker.js').write_text(worker[1]+'\nexport {WorkerMessageHandler};',encoding='utf8')
 page=page[:worker.start()]+"<script>pdfjsLib.GlobalWorkerOptions.workerSrc='/pdf-worker.js'</script>"+page[worker.end():]
-page=page.replace('new Worker(pdfWorkerURL)','new Worker(t,{type:"module"})',1)
+# Start module compilation while the reader scripts parse. PDF.js sends
+# its own test message on attachment and still owns worker destruction.
+warm="""<script>
+let spareWorker
+if(location.search==='?open'){
+ try{
+  const w=new Worker('/pdf-worker.js',{type:'module'})
+  spareWorker=w
+  function discard(){if(spareWorker===w){spareWorker=null;w.terminate()}}
+  w.addEventListener('error',discard,{once:true})
+  setTimeout(discard,10000)
+ }catch{}
+}
+function readerWorker(url){
+ const w=spareWorker
+ spareWorker=null
+ return w||new Worker(url,{type:'module'})
+}
+</script>"""
+assert page.count('new Worker(pdfWorkerURL)')==1
+page=page.replace('new Worker(pdfWorkerURL)','readerWorker(t)',1)
+page=page.replace('<body>','<body>'+warm,1)
 page=page.replace("worker-src blob:","worker-src 'self' blob:",1)
 page = page.replace("default-src 'none';", "default-src 'none'; connect-src 'self' https://data.yeflo.invalid;", 1)
 page = page.replace('<script>const pdfjs=','<script>(()=>{\n'+bridge+'\nconst pdfjs=',1)

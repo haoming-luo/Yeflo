@@ -25,7 +25,8 @@
   for(const ref of refs){
    const response=await fetch('https://data.yeflo.invalid/file/'+ref.token,{cache:'no-store'})
    if(!response.ok)throw Error('无法读取 PDF ('+response.status+')')
-   files.push(Object.assign(new File([await response.blob()],ref.name,{type:'application/pdf'}),{ref}))
+   const bytes=await response.arrayBuffer()
+   files.push({name:ref.name,size:bytes.byteLength,ref,arrayBuffer:async()=>bytes})
   }
   return files
  }
