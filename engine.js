@@ -79,7 +79,10 @@ async function build(list){
  await writeBookmarks(out,list,full)
  return out.save()
 }
-async function output(bytes,name){
+async function fileDigest(raw){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),n=>n.toString(16).padStart(2,'0')).join('')
+}
+async function output(bytes,name,replace){
  let disk=window.webkit?.messageHandlers?.disk
  if(disk){
  try{await disk.postMessage({start:'1'})
@@ -88,15 +91,15 @@ async function output(bytes,name){
  for(let j=i;j<Math.min(bytes.length,i+393216);j+=16384)raw+=String.fromCharCode(...bytes.subarray(j,j+16384))
  await disk.postMessage({part:btoa(raw)})
  }
- return await disk.postMessage(name?{save:name}:{print:'1'})}catch(e){await disk.postMessage({abort:'1'});throw e}
+ return await disk.postMessage(replace|| (name?{save:name}:{print:'1'}))}catch(e){await disk.postMessage({abort:'1'});throw e}
  }
  let a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(new Blob([bytes],{type:name.endsWith('.zip')?'application/zip':'application/pdf'}));document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);return true
 }
 function outputName(value,fallback){
  return value.trim().replace(/\.(pdf|zip)$/i,'').replace(/[\\/:*?"<>|]/g,'_').trim()||fallback
 }
-function markExported(list){
- if(!native)return
+function markExported(list,direct=false){
+ if(!native&&!direct)return
  if(list.length!==pages.length||!list.every((p,i)=>p===pages[i])){
  if(grid||list.length!==readingOrder.length||!list.every((p,i)=>p===pages[readingOrder[i]]))return
  let key=origin(current()).key,prior=expectedPages(),remaining=list.map(p=>({...p,key}))
@@ -108,11 +111,38 @@ function markExported(list){
  }
  updated.splice(last<0?updated.length:last,0,...remaining)
  savedPages=updated;syncDirty()
- $('doc').lastChild.textContent=list.length+' 页'+(changed?' · 已修改':'')
+ updateState()
  return
  }
  savedPages=pages.map(p=>({...p,key:origin(p).key}));markDirty(false)
  $('doc').lastChild.textContent=pages.length+' 页'
+}
+actions.saveCurrent=async()=>{
+ if(!pages.length||!$('busy').hidden)return
+ if(grid&&docs.length>1)return actions.saveAs()
+ const list=activePages().slice(),doc=origin(list[0]),s=doc.source
+ if(!s.ref&&!s.handle){
+  return msg('无法直接写回原文件','当前打开方式没有原文件的写权限。可将修改另存为 PDF 副本。','另存为',actions.saveAs)
+ }
+ if(!differs(list,s.saved)){if(currentDirty())markExported(list,true);return warn('当前文件没有新的修改')}
+ try{
+  progress('正在保存 '+doc.name)
+  if(s.handle&&await s.handle.requestPermission({mode:'readwrite'})!=='granted')throw Error('没有写入权限')
+  const bytes=await build(list),hash=await fileDigest(bytes)
+  if(s.ref&&native)await output(bytes,null,{replace:s.ref.token,expected:s.digest,count:String(list.length)})
+  else if(s.ref)await window.yefloFile.save(s.ref.token,s.digest,bytes)
+  else{
+   if(await fileDigest(await (await s.handle.getFile()).arrayBuffer())!==s.digest)throw Error('原文件已在外部修改')
+   const writer=await s.handle.createWritable()
+   try{await writer.write(bytes);await writer.close()}catch(e){await writer.abort().catch(()=>{});throw e}
+  }
+  // Keep the immutable input for undo and rebuilding; never bake marks twice.
+  s.digest=hash;s.saved=list
+  markExported(list,true)
+  warn('已保存 '+doc.name)
+ }catch(e){
+  msg('未覆盖原文件',(e.message||String(e))+'。当前修改已保留。','另存为',actions.saveAs)
+ }finally{progress()}
 }
 actions.saveAs=async()=>{
  if(!pages.length||!$('busy').hidden)return

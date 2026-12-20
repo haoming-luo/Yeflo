@@ -171,7 +171,16 @@ window.ondragleave=e=>{if(!e.relatedTarget)clearDrop()}
 window.ondrop=e=>{
  e.preventDefault();let pos=external??pages.length;clearDrop()
  if(document.querySelector('dialog[open]:not(#combine)'))return
- let files=[...e.dataTransfer.files];if(files.length){start=quickTarget(e.clientX,e.clientY)?.dataset?.start||'';addFiles(files,pos)}
+ let files=[...e.dataTransfer.files];if(files.length){
+ start=quickTarget(e.clientX,e.clientY)?.dataset?.start||''
+ if(!native&&!window.yefloFile&&e.dataTransfer.items[0]?.getAsFileSystemHandle){
+  const items=[...e.dataTransfer.items].filter(i=>i.kind==='file')
+  Promise.all(items.map(i=>i.getAsFileSystemHandle().catch(()=>null))).then(handles=>{
+   files.forEach((file,i)=>{if(handles[i]?.kind==='file')file.handle=handles[i]})
+   addFiles(files,pos)
+  })
+ }else addFiles(files,pos)
+ }
 }
 function menuAt(e,el){
  e.preventDefault()
@@ -209,8 +218,8 @@ window.addEventListener('keydown',e=>{
  if(shortcut&&pages.length&&e.key.toLowerCase()==='g'){
   e.preventDefault();action(e.shiftKey?'findPrev':'findNext');return
  }
- if(shortcut&&e.shiftKey&&e.key.toLowerCase()==='s'){
- e.preventDefault();if(!e.repeat&&pages.length)action('saveAs');return
+ if(shortcut&&e.key.toLowerCase()==='s'){
+ e.preventDefault();if(!e.repeat&&pages.length)action(e.shiftKey?'saveAs':'saveCurrent');return
  }
  if((e.metaKey||e.ctrlKey)&&e.shiftKey&&!['z','+','='].includes(e.key.toLowerCase()))return
  if((e.metaKey||e.ctrlKey)&&pages.length&&['w','f'].includes(e.key.toLowerCase())){
@@ -219,7 +228,7 @@ window.addEventListener('keydown',e=>{
  if(e.target.matches('input,textarea,select')||e.target.closest('button')&&['Enter',' '].includes(e.key))return
  let key=e.key.toLowerCase()
  if(e.metaKey||e.ctrlKey){
- let k={o:'open',s:'split',f:'find',z:e.shiftKey?'redo':'undo',a:'all','=':'in','+':'in','-':'out',0:'fit'}[key]
+ let k={o:'open',f:'find',z:e.shiftKey?'redo':'undo',a:'all','=':'in','+':'in','-':'out',0:'fit'}[key]
  if(!apple&&key==='y')k='redo'
  if(window.yefloUpdate&&pages.length&&['1','2','3'].includes(key)){
   e.preventDefault();macAction(['read','grid','side'][Number(key)-1]);return

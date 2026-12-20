@@ -1,4 +1,5 @@
 import Cocoa
+import CryptoKit
 import PDFKit
 import Vision
 import WebKit
@@ -81,6 +82,17 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
  var dirty=false, ready=false, saving=false, importing=false, closing=false
  var pending=[URL]()
  var candidates=[URL]()
+
+ private var originals=[String:URL]()
+ private func digest(_ bytes:Data)->String{
+  SHA256.hash(data:bytes).map{String(format:"%02x",$0)}.joined()
+ }
+ private func bindFile(_ input:URL)->[String:String]{
+  let url=input.standardizedFileURL.resolvingSymlinksInPath()
+  let token=originals.first(where:{$0.value==url})?.key ?? UUID().uuidString
+  originals[token]=url
+  return ["id":token,"token":token]
+ }
  let thumbnailQueue=DispatchQueue(label:"Yeflo.thumbnails",qos:.userInitiated,attributes:.concurrent)
  var previews=[String:Data]()
  func thumbnail(_ input:[String:Any],reply:@escaping (Any?,String?)->Void){
@@ -120,7 +132,10 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
    guard FileManager.default.isReadableFile(atPath:url.path) else{reply(nil,"找不到文件");return}
    pending.append(url);receiveFiles()
   }
-  if let name=input["remember"] as? String,let size=input["size"] as? Int,
+  if let id=input["token"] as? String,let url=originals[id]{
+
+   recent=Array(([url.path]+recent.filter{$0 != url.path}).prefix(10))
+  }else if let name=input["remember"] as? String,let size=input["size"] as? Int,
      let i=candidates.firstIndex(where:{$0.lastPathComponent==name && $0.pathExtension.lowercased()=="pdf" && (try? $0.resourceValues(forKeys:[.fileSizeKey]).fileSize)==size}){
    let path=candidates.remove(at:i).path
    recent=Array(([path]+recent.filter{$0 != path}).prefix(10))
@@ -157,7 +172,7 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
    badge.widthAnchor.constraint(equalToConstant:28).isActive=true
    badge.heightAnchor.constraint(equalToConstant:28).isActive=true
    let row=DocumentTitleRow(views:[badge,labels,close]);row.spacing=6
-   item.label="当前文件";item.view=row;item.visibilityPriority = .high
+   item.label="当前文件";item.view=row;item.visibilityPriority = .low
   }else if id.rawValue=="zoomGroup" {
    zoomButtons.segmentCount=3;zoomButtons.trackingMode = .momentary
    for (i,symbol) in ["minus.magnifyingglass","1.magnifyingglass","plus.magnifyingglass"].enumerated(){
@@ -174,15 +189,16 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   }else if id.rawValue=="modes" {
    modes.target=self;modes.action=#selector(switchMode(_:));modes.selectedSegment=isGrid ? 1:0
    modes.setWidth(46,forSegment:0);modes.setWidth(46,forSegment:1)
-   item.label="视图";item.view=modes
+   item.label="视图";item.view=modes;item.visibilityPriority = .high
   }else if let (name,symbol)=entries[id.rawValue]{
+   if id.rawValue=="side" {item.visibilityPriority = .high}
    item.label=name;item.toolTip=name;item.image=NSImage(systemSymbolName:symbol,accessibilityDescription:name)
    item.target=self;item.action=#selector(toolClicked(_:))
    if id.rawValue=="split" {
     item.visibilityPriority = .high
     let b=NSButton(title:"导出",target:self,action:#selector(exportCopy))
     b.bezelStyle = .rounded
-    b.toolTip="导出 PDF（⌘S）"
+    b.toolTip="导出 PDF"
     b.image=NSImage(systemSymbolName:"square.and.arrow.up",accessibilityDescription:"导出")
     b.imagePosition = .imageLeading
     b.sizeToFit();item.view=b
@@ -274,7 +290,7 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
       let str=bytes[base..<min(base+786432,bytes.count)].base64EncodedString()
       _=try await web.callAsyncJavaScript("if(Uint8Array.fromBase64)chunks.push(Uint8Array.fromBase64(data));else{let s=atob(data),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);chunks.push(b)}",arguments:["data":str],in:nil,contentWorld:.page)
      }
-     _=try await web.callAsyncJavaScript("incoming.push(Object.assign(new File(chunks,name,{type:'application/pdf'}),{previewID:id}));window.chunks=[]",arguments:["name":url.lastPathComponent,"id":id],in:nil,contentWorld:.page)
+    _=try await web.callAsyncJavaScript("incoming.push(Object.assign(new File(chunks,name,{type:'application/pdf'}),{previewID:id,ref}));window.chunks=[]",arguments:["name":url.lastPathComponent,"id":id,"ref":bindFile(url)],in:nil,contentWorld:.page)
     }
     _=try await web.callAsyncJavaScript("""
      progress();await addFiles(window.incoming);window.incoming=[];window.ownedImport=false
@@ -713,7 +729,7 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   NSApp.mainMenu=menu
   for (name,items) in [
    ("Yeflo",[("关于 Yeflo","orderFrontStandardAboutPanel:",""),("检查更新…","checkUpdate",""),("隐藏 Yeflo","hide:","h"),("退出 Yeflo","terminate:","q")]),
-   ("文件",[("打开或追加 PDF…","open","o"),("合并文件…","join",""),("另存为…","saveAs","s"),("导出…","split","s"),("打印…","print","p"),("关闭全部 PDF","home",""),("关闭当前标签","closeTab","w")]),
+   ("文件",[("打开或追加 PDF…","open","o"),("合并文件…","join",""),("保存","saveCurrent","s"),("另存为…","saveAs","s"),("导出…","split",""),("打印…","print","p"),("关闭全部 PDF","home",""),("关闭当前标签","closeTab","w")]),
    ("编辑",[("撤销","undo","z"),("重做","redo","z"),("剪切","cut:","x"),("复制","copy:","c"),("粘贴","paste:","v"),("全选","all","a"),("查找","find","f"),("查找下一个","findNext","g"),("查找上一个","findPrev","g")]),
    ("显示",[("阅读","read","1"),("整理页面","grid","2"),("显示或隐藏缩略图","side","3"),("放大","in","="),("缩小","out","-"),("适合页面","fit","0"),("专注阅读","focus",""),("进入全屏幕","toggleFullScreen:","f")]),
    ("标记",[("文字","text","t"),("图片","image","i"),("签名","sign",""),("画笔","pen","p"),("高亮","highlight","h")]),
@@ -739,7 +755,7 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
   win.toolbarStyle = .unified
   tools.delegate=self;tools.displayMode = .iconOnly
   win.collectionBehavior.insert(.fullScreenPrimary)
-  win.minSize=NSSize(width:900,height:620)
+  win.minSize=NSSize(width:420,height:400)
   win.isReleasedWhenClosed=false
   let browser=PDFViewBrowser(frame:win.contentView!.bounds,configuration:config)
   browser.dropped={[weak self] urls in self?.candidates=urls}
@@ -919,6 +935,31 @@ final class App: NSObject, NSToolbarDelegate, NSToolbarItemValidation, NSApplica
    };return
   }
   guard let m=message.body as? [String:String] else {replyHandler(nil,"无效请求");return}
+  if let name=m["identify"],let hash=m["hash"]{
+   guard let index=candidates.firstIndex(where:{url in
+    guard url.lastPathComponent==name,url.pathExtension.lowercased()=="pdf",
+          let bytes=try? Data(contentsOf:url,options:.mappedIfSafe) else{return false}
+    return digest(bytes)==hash
+   }) else{replyHandler(nil,nil);return}
+   let url=candidates.remove(at:index)
+
+   replyHandler(bindFile(url),nil);return
+  }
+  if let token=m["replace"]{
+   defer{saving=false;data=Data()}
+   guard saving,let url=originals[token],url.pathExtension.lowercased()=="pdf",
+         let count=Int(m["count"] ?? ""),count>0,PDFDocument(data:data)?.pageCount==count else{
+    replyHandler(nil,"无法验证保存文件");return
+   }
+   do{
+    let old=try Data(contentsOf:url,options:.mappedIfSafe)
+    guard digest(old)==m["expected"] else{replyHandler(nil,"原文件已在外部修改");return}
+    guard FileManager.default.isWritableFile(atPath:url.path) else{replyHandler(nil,"原文件只读");return}
+    try data.write(to:url,options:.atomic)
+    replyHandler(true,nil)
+   }catch{replyHandler(nil,error.localizedDescription)}
+   return
+  }
   if m["start"] != nil {data=Data();saving=true}
   if m["abort"] != nil {data=Data();saving=false;replyHandler(true,nil);return}
   if let part=m["part"],let bytes=Data(base64Encoded:part){data.append(bytes)}

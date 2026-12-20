@@ -8,7 +8,7 @@ function deselect(){active=null;all('.mark.active').forEach(m=>m.classList.remov
 for(let c of ['#182439','#145bdf','#e33932','#1d976b','#a849ce','#ed9814']){
  let b=document.createElement('button');b.style.background=c;b.title=c;b.onclick=()=>{color=c;$('dot').style.background=c;$('palette').hidden=true};$('palette').append(b)
 }
-actions.color=()=>{let b=btn('color').getBoundingClientRect();$('palette').hidden=!$('palette').hidden;$('palette').style.left=b.left-108+'px';$('palette').style.top=b.bottom+6+'px'}
+actions.color=()=>{let b=btn('color').getBoundingClientRect();$('palette').hidden=!$('palette').hidden;$('palette').style.left=clamp(b.left-108,8,innerWidth-$("palette").offsetWidth-8)+'px';$('palette').style.top=b.bottom+6+'px'}
 for(let k of ['pen','highlight'])actions[k]=()=>{deselect();setTool(tool===k?'':k)}
 function change(i,list,index){
  let p=pages[i],q={...p,marks:list}

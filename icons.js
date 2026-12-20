@@ -37,7 +37,7 @@ const title=i=>i<26?String.fromCharCode(65+i):'F'+(i+1)
 const badge=p=>title(p.d)+' · '+p.n
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const native=window.webkit?.messageHandlers?.disk
-let docs=[],pages=[],uid=0,selected=new Set(),anchor=0,at=0,grid=false,side=true,zoom='auto',scale=1,historyStack=[],future=[],drag=null,changed=false,tool='',active=null,format=0,start='',session=0
+let docs=[],pages=[],uid=0,selected=new Set(),anchor=0,at=0,grid=false,side=innerWidth>700,zoom='auto',scale=1,historyStack=[],future=[],drag=null,changed=false,tool='',active=null,format=0,start='',session=0
 const current=()=>pages[at],rail=$('rail'),reader=$('reader'),board=$('grid')
 const actions={}
 function action(k){if(!$('busy').hidden||document.querySelector('dialog[open]')&&k!=='open')return;actions[k]?.()}
@@ -106,11 +106,17 @@ actions.undo=()=>revert(historyStack,future);actions.redo=()=>revert(future,hist
 actions.home=()=>{
  window.webkit?.messageHandlers?.thumbnail?.postMessage({clear:true})
  liveTables.clear()
- function reset(){dismissSign();cancelPinch();drawTabs(true);placement=null;clearTimeout(timer);$("toast").hidden=true;session++;savedPages=[];trail=[];$('back').hidden=true;showOutline=false;clearSignature();for(let url of thumbs.values())URL.revokeObjectURL(url);thumbs.clear();markDirty(false);for(let d of docs)d.view.destroy();docs=[];pages=[];selected.clear();historyStack=[];future=[];at=0;zoom='auto';side=true;grid=false;start='';tool='';active=null;document.body.classList.remove('focus');$('work').hidden=true;$('home').hidden=false;reader.replaceChildren();board.replaceChildren();rail.replaceChildren();$('query').value='';$('search').hidden=true;clearSearch();$('ink').getContext('2d').clearRect(0,0,1560,555);$('words').value='';$('name').value='';joinDraft=null}
+ function reset(){dismissSign();cancelPinch();drawTabs(true);placement=null;clearTimeout(timer);$("toast").hidden=true;session++;savedPages=[];trail=[];$('back').hidden=true;showOutline=false;clearSignature();for(let url of thumbs.values())URL.revokeObjectURL(url);thumbs.clear();markDirty(false);for(let d of docs)d.view.destroy();docs=[];pages=[];selected.clear();historyStack=[];future=[];at=0;zoom='auto';side=innerWidth>700;wideSide=true;grid=false;start='';tool='';active=null;document.body.classList.remove('focus');$('work').hidden=true;$('home').hidden=false;reader.replaceChildren();board.replaceChildren();rail.replaceChildren();$('query').value='';$('search').hidden=true;clearSearch();$('ink').getContext('2d').clearRect(0,0,1560,555);$('words').value='';$('name').value='';joinDraft=null}
  if(changed)msg(docs.length>1?'关闭全部 PDF？':'关闭当前文档？','未导出的改动将丢失。','关闭文档',reset);else reset()
 }
 actions.help=()=>msg('Yeflo · 页福楼','拖入 PDF，开始阅读。\n选中文字，随手标注。\n在「整理」中拖动排序，另存为新 PDF。')
-actions.open=()=>{$('files').click()}
+actions.open=async()=>{
+ if(native||window.yefloFile||!window.showOpenFilePicker)return $('files').click()
+ try{
+  const handles=await showOpenFilePicker({multiple:true,types:[{description:'PDF',accept:{'application/pdf':['.pdf']}}]})
+  await addFiles(await Promise.all(handles.map(async handle=>Object.assign(await handle.getFile(),{handle}))))
+ }catch(e){if(e.name==='AbortError')start='';else $('files').click()}
+}
 document.querySelector('.hero').onclick=e=>{if(!e.target.closest('button'))actions.open()}
 all('[data-start]').forEach(b=>b.onclick=()=>{start=b.dataset.start;if(start==='join'){start='';actions.join()}else actions.open()})
 $('open').addEventListener('click',()=>start='',true)
@@ -119,18 +125,31 @@ $('files').onchange=e=>{let files=[...e.target.files];e.target.value='';addFiles
 async function addFiles(files,pos=pages.length){
  if(!$('busy').hidden)return
  let join=$('combine').open;if(join)$('combine').close()
- let errors=[],extra=[],list=docs.slice(),initial=!docs.length
+ let errors=[],extra=[],list=docs.slice(),initial=!docs.length,existing
  for(let file of files){
  try{
  progress('正在打开 '+file.name)
  let raw=await file.arrayBuffer()
- const source={file:new Blob([raw]),sizes:[],previewID:file.previewID}
+ const hash=await fileDigest(raw)
+ const ref=file.ref??(native?await native.postMessage({identify:file.name,hash}):await window.yefloFile?.identify(file.name,file.size,hash))
+ const handle=file.handle
+ let same=false
+ for(const d of list){
+  const s=d.source
+  if(ref&&s.ref)same=ref.id===s.ref.id
+  else if(handle&&s.handle)same=await handle.isSameEntry(s.handle)
+  else same=file.name===d.name&&hash===s.digest
+  if(same){existing=d;break}
+ }
+ if(same)continue
+ const source={file:new Blob([raw]),sizes:[],previewID:file.previewID,ref,handle,digest:hash}
  let view=await pdfjs.getDocument({data:new Uint8Array(raw),isEvalSupported:false,useSystemFonts:true,BinaryDataFactory:LocalPDFData,useWorkerFetch:false}).promise
  if(!view.numPages)throw Error()
  source.sizes[1]=pageSize(await view.getPage(1))
  let items=Array.from({length:view.numPages},(_,i)=>({id:++uid,n:i+1,d:list.length,r:0,marks:[]}))
+ source.saved=items
  list.push({key:++uid,source,view,name:file.name,items,txt:new Map()})
- extra.push(...items);rememberFile(file)
+ extra.push(...items);rememberFile(file,ref)
  }catch(e){console.error(e);errors.push(file.name)}
  }
  progress()
@@ -140,6 +159,12 @@ async function addFiles(files,pos=pages.length){
  if(initial){docs=list;pages=extra;savedPages=[];at=0;grid=start==='grid';syncDirty();refresh()}
  else {commit([...pages.slice(0,pos),...extra,...pages.slice(pos)],pos,list,[extra[0].id]);warn('已加入 '+extra.length+' 页')}
  if(join||start==='join')actions.join(join);if(start==='split')actions.split()
+ }
+ if(existing&&!extra.length&&!join){
+  let dest=pages.findIndex(p=>origin(p)===existing&&p.id===existing.last)
+  if(dest<0)dest=pages.findIndex(p=>origin(p)===existing)
+  if(dest>=0){switchDocument(dest);warn('文件已打开，已保留当前修改')}
+  else warn('该文件的页面已移除，可撤销或关闭标签后重新打开')
  }
  start=''
  if(join&&!extra.length&&!errors.length)actions.join(true)

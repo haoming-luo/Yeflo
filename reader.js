@@ -51,6 +51,7 @@ function syncSidebar(){
  reveal(rail,rail.children[at])
 }
 function showView(){
+ closeTools()
  liveTables.clear()
  clearTimeout(settleTimer);fastScroll=false;lastScrollTime=0
  cancelPinch()
@@ -67,7 +68,7 @@ function showView(){
  updateOutline()
  sync()
 }
-actions.grid=()=>{if(grid)return;selected.clear();deselect();grid=true;setTool('');actions.closeSearch();showView()}
+actions.grid=()=>{if(grid)return;closeDrawer();selected.clear();deselect();grid=true;setTool('');actions.closeSearch();showView()}
 actions.read=()=>{if(!grid)return;selected=new Set([current().id]);grid=false;showView()}
 function keepSpot(change){
  let page=reader.children[at]
@@ -83,10 +84,15 @@ function keepSpot(change){
 }
 actions.side=()=>{if(!grid)keepSpot(()=>{side=!side;showView()})}
 actions.focus=()=>keepSpot(()=>{document.body.classList.toggle('focus');actions.closeSearch();layout()})
+function currentDirty(){
+ if(!changed||grid||docs.length<2||!pages.length)return changed
+ const d=origin(current())
+ return differs(activePages(),expectedPages().filter(p=>(p.key??origin(p).key)===d.key))
+}
 function updateState(){
  let index=grid?at:localPage.get(at),count=grid?pages.length:readingOrder.length
  $('total').textContent='/ '+count
- if(!grid){$('doc').firstChild.textContent=origin(current()).name.replace(/\.pdf$/i,'');$('doc').lastChild.textContent=count+' 页'+(changed?' · 已修改':'')}
+ if(!grid){$('doc').firstChild.textContent=origin(current()).name.replace(/\.pdf$/i,'');$('doc').lastChild.textContent=count+' 页'+(currentDirty()?' · 已修改':'')}
  if(document.activeElement!==$('page'))$('page').value=index+1
  $('scale').textContent=Math.round(scale*100)+'%'
  btn('prev').disabled=!index;btn('next').disabled=index===count-1
@@ -110,7 +116,7 @@ function reveal(box,el){
 function goto(i,keep=false){
  if(!grid&&!localPage.has(i))return
  at=clamp(i,0,pages.length-1)
- if(!keep){deselect();selected=new Set([current().id]);anchor=at}
+ if(!keep){closeDrawer();deselect();selected=new Set([current().id]);anchor=at}
  if(grid)reveal(board,board.children[at])
  else{
  tracking=performance.now()+120
@@ -171,7 +177,57 @@ function layout(preserve=false){
 function manualZoom(z){return clamp(z,Math.min(.4,scale),Math.max(4,scale))}
 function setZoom(z){keepSpot(()=>{zoom=z;layout()})}
 actions.width=()=>setZoom('width');actions.in=()=>setZoom(manualZoom(scale*1.15));actions.out=()=>setZoom(manualZoom(scale/1.15));actions.zoom=()=>setZoom(zoom==='width'?'fit':'width');actions.fit=()=>{zoom='fit';layout();goto(at,true)}
+const moreTools=$('moreTools'),extraTools=$('extraTools')
+function closeTools(){
+ extraTools.hidden=true
+ moreTools.setAttribute('aria-expanded','false')
+}
+moreTools.onclick=()=>{
+ if(!extraTools.hidden)return closeTools()
+ extraTools.replaceChildren()
+ for(const original of $('arrange').querySelectorAll('button[data-do]')){
+  if(getComputedStyle(original).display!=='none')continue
+  const b=document.createElement('button')
+  b.textContent=original.textContent
+  b.disabled=original.disabled
+  b.onclick=()=>{closeTools();moreTools.focus();original.click()}
+  extraTools.append(b)
+ }
+ const r=moreTools.getBoundingClientRect()
+ extraTools.style.right=Math.max(8,innerWidth-r.right)+'px'
+ extraTools.style.top=r.bottom+4+'px'
+ extraTools.hidden=false
+ moreTools.setAttribute('aria-expanded','true')
+}
+const compactReader=matchMedia('(max-width:700px)')
+let wideSide=true
+function closeDrawer(){
+ if(compactReader.matches&&side&&!grid){
+  side=false
+  document.querySelector('aside').hidden=true
+ }
+}
+document.addEventListener('pointerdown',e=>{
+ if(!extraTools.hidden&&!e.target.closest('#moreTools,#extraTools'))closeTools()
+ if(e.target.closest('main'))closeDrawer()
+},true)
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||document.querySelector('dialog[open]'))return
+ if(!extraTools.hidden){closeTools();moreTools.focus()}
+ else if(compactReader.matches&&side&&!grid)closeDrawer()
+ else return
+ e.stopImmediatePropagation();e.preventDefault()
+},true)
+compactReader.addEventListener('change',()=>{
+ if(compactReader.matches){wideSide=side;side=false}
+ else side=wideSide
+ if(!pages.length||grid)return
+ document.querySelector('aside').hidden=!side
+ if(side){if(!rail.children.length)populate(rail);syncSidebar();updateOutline()}
+ window.onresize()
+})
 window.onresize=()=>{
+ closeTools()
  clearTimeout(paintTimer)
  if(grid||!pages.length)return
  const width=reader.clientWidth,height=reader.clientHeight
@@ -247,7 +303,7 @@ function populate(box){
   },65)
  }
  el.onpointerleave=()=>clearTimeout(hoverPageTimer)
- el.onclick=e=>{el.focus({preventScroll:true});pick(i,e)}
+ el.onclick=e=>{el.focus({preventScroll:true});pick(i,e);closeDrawer()}
  el.oncontextmenu=e=>e.preventDefault()
  el.ondragstart=e=>e.preventDefault()
  }else{

@@ -320,3 +320,60 @@ header .right{margin-left:auto;flex:0}
 .txt[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
 .txt[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
 .txt[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
+#moreTools{display:none}
+#extraTools{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 22px #0002;border-radius:14px;padding:5px;max-height:58vh;overflow:auto}
+#extraTools button{display:flex;width:100%;justify-content:start;padding:8px 16px}
+#signMenu{max-height:calc(100vh - 165px);overflow:auto}
+@media(max-width:960px){
+ aside{max-width:calc(100vw - 430px)}
+ #hud{gap:1px;padding:4px;bottom:12px}
+ #hud button{padding:5px}
+ #hud em{margin:0 2px}
+ #hud input{width:39px}
+ #search{max-width:calc(100% - 24px);right:12px;gap:2px}
+ #search input{flex:1;min-width:60px}
+}
+@media(max-width:850px){
+ .native:not(.focus) #tabs:not(:has(>div:nth-child(2))){display:flex}
+ header{padding:0 9px;height:48px}
+ header .seg{position:static;transform:none}
+ #doc,header .seg svg,header .accent svg{display:none}
+ #reading,.native #reading{height:40px;gap:3px;padding-inline:6px}
+ body #reading button[data-i],.native #reading button[data-i]{font-size:0;gap:0;width:34px;padding:6px}
+ #reading em,#arrange em,.gridHint{display:none}
+ #arrange{height:42px}
+ #arrange :is([data-do=folio],[data-do=toc],[data-do=retain],[data-do=clearSelection]){display:none}
+ #moreTools{display:flex}
+ #gridFoot{padding:7px 12px}
+}
+@media(max-width:700px){
+ #body{position:relative}
+ aside,aside:has(#outline:not([hidden])){position:absolute;inset:0 auto 0 0;width:210px;max-width:75vw;z-index:35;box-shadow:5px 0 18px #0001}
+ #splitter{display:none}
+ #grid{padding:14px;gap:14px 12px}
+ #arrange [data-do=all]{display:none}
+ header .seg button{padding:5px 8px}
+ header .right,header{gap:2px}
+ header [data-do=home]{display:none}
+ nav{padding:12px;gap:2px}
+ .landing{flex:none;grid-template-columns:minmax(0,1fr)}
+ .hero{height:185px}
+ .intro{padding-left:5%}
+ .intro h1{font-size:30px}
+ .intro p{font-size:13px;margin:9px 0 14px}
+ .intro button{padding:10px}
+ .quick{gap:8px;margin-top:10px}
+ .quick small{display:none}
+ .landing .quick button{padding:10px;align-items:center}
+ .quick i{margin-bottom:2px}
+ dialog,#combine{max-width:calc(100vw - 24px);padding:15px}
+ #peek>div{min-width:0}
+ #ink{width:100%;height:auto}
+ dialog footer,dialog .line{flex-wrap:wrap}
+ .tocRow{grid-template-columns:52px minmax(0,1fr) 68px 104px;gap:4px}
+ .tocRow :is(input,select){padding-inline:4px}
+}
+@media(max-height:550px){
+ #combine[open]{display:block}
+ #combine #sources{max-height:45vh}
+}

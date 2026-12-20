@@ -6,7 +6,7 @@ if(window.yefloLaunch){
  window.addEventListener('DOMContentLoaded',async()=>{
   try{
    const input=await window.yefloLaunch()
-   if(input.length)await addFiles(input.map(f=>new File([f.bytes],f.name,{type:'application/pdf'})))
+   if(input.length)await addFiles(input.map(f=>Object.assign(new File([f.bytes],f.name,{type:'application/pdf'}),{ref:f.ref})))
   }catch{warn('未能读取文件，请重新打开')}
   finally{document.documentElement.classList.remove('openingPDF')}
  })
@@ -32,7 +32,7 @@ $('checkUpdate').onclick=async e=>{
  }catch{warn('暂时无法连接 GitHub，请稍后重试')}
  finally{window.updateBusy(false)}
 }
-window.addEventListener('recent-open',e=>addFiles([e.detail]))
+window.addEventListener('open-more',e=>addFiles(e.detail.map(f=>Object.assign(new File([f.bytes],f.name,{type:'application/pdf'}),{ref:f.ref}))))
 function renderRecent(rows){
  const list=$('recentList')
  list.replaceChildren()
@@ -60,9 +60,9 @@ function renderRecent(rows){
  line.append(open,del);list.append(line)
  }
 }
-async function rememberFile(file){
+async function rememberFile(file,ref){
  if(recentBridge){
- let payload={remember:file.name,size:file.size}
+ let payload={remember:file.name,size:file.size};if(ref)payload.token=ref.token
 
  try{renderRecent(await recentBridge.postMessage(payload))}catch{}
  }else{
